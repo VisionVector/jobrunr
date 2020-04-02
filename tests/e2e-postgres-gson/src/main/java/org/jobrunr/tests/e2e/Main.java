@@ -1,13 +1,16 @@
 package org.jobrunr.tests.e2e;
 
+import org.jobrunr.storage.StorageProvider;
+import org.jobrunr.storage.sql.common.SqlJobStorageProviderFactory;
 import org.postgresql.ds.PGSimpleDataSource;
-
-import javax.sql.DataSource;
 
 public class Main extends AbstractMain {
 
+    private static volatile Main main;
+
     public static void main(String[] args) throws Exception {
-        new Main(args);
+        if (main != null) return;
+        main = new Main(args);
     }
 
     public Main(String[] args) throws Exception {
@@ -15,11 +18,15 @@ public class Main extends AbstractMain {
     }
 
     @Override
-    protected DataSource createDataSource(String jdbcUrl, String userName, String password) {
-        PGSimpleDataSource dataSource = new PGSimpleDataSource();
-        dataSource.setURL(jdbcUrl);
-        dataSource.setUser(userName);
-        dataSource.setPassword(password);
-        return dataSource;
+    protected StorageProvider initStorageProvider() {
+        if (getEnvOrProperty("JOBRUNR_JDBC_URL") == null) {
+            throw new IllegalStateException("Cannot start BackgroundJobServer: environment variable JOBRUNR_JDBC_URL is not set");
+        }
+
+        final PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setURL(getEnvOrProperty("JOBRUNR_JDBC_URL"));
+        dataSource.setUser(getEnvOrProperty("JOBRUNR_JDBC_USERNAME"));
+        dataSource.setPassword(getEnvOrProperty("JOBRUNR_JDBC_PASSWORD"));
+        return SqlJobStorageProviderFactory.using(dataSource);
     }
 }

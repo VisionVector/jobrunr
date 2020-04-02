@@ -1,14 +1,16 @@
 package org.jobrunr.tests.e2e;
 
 import oracle.jdbc.pool.OracleDataSource;
-
-import javax.sql.DataSource;
-import java.sql.SQLException;
+import org.jobrunr.storage.StorageProvider;
+import org.jobrunr.storage.sql.common.SqlJobStorageProviderFactory;
 
 public class Main extends AbstractMain {
 
+    private static volatile Main main;
+
     public static void main(String[] args) throws Exception {
-        new Main(args);
+        if (main != null) return;
+        main = new Main(args);
     }
 
     public Main(String[] args) throws Exception {
@@ -16,12 +18,16 @@ public class Main extends AbstractMain {
     }
 
     @Override
-    protected DataSource createDataSource(String jdbcUrl, String userName, String password) throws SQLException {
+    protected StorageProvider initStorageProvider() throws Exception {
+        if (getEnvOrProperty("JOBRUNR_JDBC_URL") == null) {
+            throw new IllegalStateException("Cannot start BackgroundJobServer: environment variable JOBRUNR_JDBC_URL is not set");
+        }
+
         OracleDataSource dataSource = new OracleDataSource();
-        dataSource.setURL(jdbcUrl.replace(":xe", ":ORCL"));
-        dataSource.setUser(userName);
-        dataSource.setPassword(password);
+        dataSource.setURL(getEnvOrProperty("JOBRUNR_JDBC_URL").replace(":xe", ":ORCL"));
+        dataSource.setUser(getEnvOrProperty("JOBRUNR_JDBC_USERNAME"));
+        dataSource.setPassword(getEnvOrProperty("JOBRUNR_JDBC_PASSWORD"));
         dataSource.setServiceName("ORCL");
-        return dataSource;
+        return SqlJobStorageProviderFactory.using(dataSource);
     }
 }

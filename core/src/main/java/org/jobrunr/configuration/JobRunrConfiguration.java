@@ -35,7 +35,7 @@ public class JobRunrConfiguration {
         this.jobFilters = new ArrayList<>();
     }
 
-    public JobRunrConfiguration useStorageProvider(StorageProvider storageProvider) {
+    public JobRunrConfiguration useJobStorageProvider(StorageProvider storageProvider) {
         this.storageProvider = storageProvider;
         storageProvider.setJobMapper(jobMapper);
         return this;
@@ -69,10 +69,8 @@ public class JobRunrConfiguration {
         return this;
     }
 
-    public JobScheduler initialize() {
-        final JobScheduler jobScheduler = new JobScheduler(storageProvider, jobFilters);
-        BackgroundJob.setJobScheduler(jobScheduler);
-        return jobScheduler;
+    public void initialize() {
+        BackgroundJob.setJobScheduler(new JobScheduler(storageProvider, jobFilters));
     }
 
     private static JsonMapper determineJsonMapper() {

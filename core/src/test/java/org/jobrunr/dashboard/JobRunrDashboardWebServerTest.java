@@ -2,7 +2,6 @@ package org.jobrunr.dashboard;
 
 import org.jobrunr.dashboard.server.http.client.TeenyHttpClient;
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.storage.BackgroundJobServerStatus;
 import org.jobrunr.storage.SimpleStorageProvider;
 import org.jobrunr.utils.mapper.JsonMapper;
@@ -26,11 +25,9 @@ abstract class JobRunrDashboardWebServerTest {
 
     @BeforeEach
     public void setUpWebServer() {
-        final JsonMapper jsonMapper = getJsonMapper();
-
         storageProvider = new SimpleStorageProvider();
-        storageProvider.setJobMapper(new JobMapper(jsonMapper));
-        dashboardWebServer = new JobRunrDashboardWebServer(storageProvider, jsonMapper);
+
+        dashboardWebServer = new JobRunrDashboardWebServer(storageProvider, getJsonMapper());
 
         http = new TeenyHttpClient("http://localhost:8000");
     }

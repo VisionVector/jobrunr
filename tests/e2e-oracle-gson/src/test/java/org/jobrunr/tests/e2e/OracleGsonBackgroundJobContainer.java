@@ -2,7 +2,7 @@ package org.jobrunr.tests.e2e;
 
 import oracle.jdbc.pool.OracleDataSource;
 import org.jobrunr.storage.StorageProvider;
-import org.jobrunr.storage.sql.common.SqlStorageProviderFactory;
+import org.jobrunr.storage.sql.common.SqlJobStorageProviderFactory;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 
 public class OracleGsonBackgroundJobContainer extends AbstractBackgroundJobSqlContainer {
@@ -17,7 +17,7 @@ public class OracleGsonBackgroundJobContainer extends AbstractBackgroundJobSqlCo
         dataSource.setURL(sqlContainer.getJdbcUrl().replace(":xe", ":ORCL"));
         dataSource.setUser(sqlContainer.getUsername());
         dataSource.setPassword(sqlContainer.getPassword());
-        return SqlStorageProviderFactory.using(dataSource);
+        return SqlJobStorageProviderFactory.using(dataSource);
     }
 
 }

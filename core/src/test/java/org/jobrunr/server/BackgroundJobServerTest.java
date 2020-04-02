@@ -36,7 +36,7 @@ public class BackgroundJobServerTest {
         storageProvider = new SimpleStorageProvider();
         backgroundJobServer = new BackgroundJobServer(storageProvider);
         JobRunr.configure()
-                .useStorageProvider(storageProvider)
+                .useJobStorageProvider(storageProvider)
                 .useBackgroundJobServer(backgroundJobServer)
                 .initialize();
     }

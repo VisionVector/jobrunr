@@ -48,7 +48,7 @@ public class LoadTest {
         testService.reset();
         jobStorageProvider = new PostgresStorageProvider(getPostgresDataSource());
         JobRunr.configure()
-                .useStorageProvider(jobStorageProvider)
+                .useJobStorageProvider(jobStorageProvider)
                 .initialize();
 
     }
