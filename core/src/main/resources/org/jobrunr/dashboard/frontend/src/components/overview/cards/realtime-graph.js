@@ -1,48 +1,22 @@
-import {lazy, Suspense, useEffect, useMemo, useRef} from 'react';
+import React, {useContext, useRef, useState} from 'react';
 
-import Box from "@mui/material/Box";
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
-import LoadingIndicator from "../../LoadingIndicator";
-import {useJobStats} from "../../../hooks/useJobStats";
-import {useColorScheme} from "@mui/material";
+import Box from "@material-ui/core/Box";
+import Paper from '@material-ui/core/Paper';
+import Typography from '@material-ui/core/Typography';
+import Chart from "react-apexcharts";
+import ApexCharts from "apexcharts";
 
-function getArrayWithLimitedLength(length) {
-    const array = [];
-
-    array.push = function () {
-        if (this.length >= length) {
-            this.shift();
-        }
-        return Array.prototype.push.apply(this, arguments);
-    }
-
-    for (let i = 0; i < length; i++) {
-        array.push(0);
-    }
-
-    return array;
-
-}
-
-const ApexChartsModule = import("apexcharts");
-const Chart = lazy(() => import("react-apexcharts"));
+import {StatsContext} from "../../../layouts/Admin";
 
 const RealtimeGraph = () => {
+    const statsContext = useContext(StatsContext);
     const oldStatsRef = useRef({enqueued: 0, failed: 0, succeeded: 0});
     const succeededDataRef = useRef(getArrayWithLimitedLength(200));
     const failedDataRef = useRef(getArrayWithLimitedLength(200));
+    const {stats} = statsContext;
 
-    const [stats, _] = useJobStats();
-
-    const {mode, systemMode} = useColorScheme();
-    const actualMode = systemMode || mode;
-
-    const graphState = useMemo(() => ({
+    const [state] = useState({
         options: {
-            theme: {
-                mode: actualMode,
-            },
             chart: {
                 id: "processing-chart",
                 type: 'bar',
@@ -53,8 +27,7 @@ const RealtimeGraph = () => {
                 },
                 toolbar: {
                     show: false
-                },
-                background: "transparent",
+                }
             },
             dataLabels: {
                 enabled: false
@@ -75,52 +48,66 @@ const RealtimeGraph = () => {
             {name: "Failed jobs", data: []},
             {name: "Succeeded jobs", data: []}
         ]
-    }), [actualMode]);
+    });
 
-    useEffect(() => {
+    React.useEffect(() => {
         const oldStats = oldStatsRef.current;
 
         if (!stats.succeeded || stats.succeeded < 1) return;
         if (!oldStats.succeeded || oldStats.succeeded < 1) {
-            oldStatsRef.current = stats;
+            oldStatsRef.current = {...stats, timestamp: new Date()};
             return;
         }
 
         const succeededData = succeededDataRef.current;
         const failedData = failedDataRef.current;
-        const amountSucceeded = (stats.succeeded + stats.allTimeSucceeded) - (oldStats.succeeded + oldStats.allTimeSucceeded);
+        const amountSucceeded = stats.succeeded - oldStats.succeeded;
         const amountFailed = stats.failed - oldStats.failed;
 
-        if (!isNaN(amountSucceeded) && !isNaN(amountFailed) && amountSucceeded >= 0 && amountFailed >= 0) {
+        if (!isNaN(amountSucceeded) && !isNaN(amountFailed)) {
             succeededData.push(amountSucceeded)
             failedData.push(amountFailed)
-            ApexChartsModule.then(({default: ApexCharts}) => {
-                ApexCharts.exec('processing-chart', 'updateSeries', [
-                    {name: "Failed jobs", data: failedData},
-                    {name: "Succeeded jobs", data: succeededData}
-                ])
-            })
+            ApexCharts.exec('processing-chart', 'updateSeries', [
+                {data: failedData},
+                {data: succeededData}
+            ])
         }
-        oldStatsRef.current = stats;
+        oldStatsRef.current = {...stats, timestamp: new Date()};
     }, [stats]);
 
     return (
         <div className="row">
             <Box my={3}>
-                <Typography id="realtime-graph" variant="h5">Realtime graph</Typography>
+                <Typography id="title" variant="h5">Realtime graph</Typography>
             </Box>
             <Paper>
-                <Suspense fallback={<LoadingIndicator/>}>
-                    <Chart
-                        options={graphState.options}
-                        series={graphState.series}
-                        type="bar"
-                        height={500}
-                    />
-                </Suspense>
+                <Chart
+                    options={state.options}
+                    series={state.series}
+                    type="bar"
+                    height={500}
+                />
             </Paper>
         </div>
     );
+
+    function getArrayWithLimitedLength(length) {
+        const array = [];
+
+        array.push = function () {
+            if (this.length >= length) {
+                this.shift();
+            }
+            return Array.prototype.push.apply(this, arguments);
+        }
+
+        for (let i = 0; i < length; i++) {
+            array.push(0);
+        }
+
+        return array;
+
+    }
 };
 
 export default RealtimeGraph;
