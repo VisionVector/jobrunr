@@ -9,12 +9,11 @@ import static org.jobrunr.jobs.RecurringJobTestBuilder.aDefaultRecurringJob;
 class RecurringJobUIModelTest {
 
     @Test
-    void RecurringJobUIModelHasAllFieldsOfRecurringJob() {
+    public void RecurringJobUIModelHasAllFieldsOfRecurringJob() {
         final RecurringJob recurringJob = aDefaultRecurringJob().withId("import-sales-data").withName("Import all sales data at midnight").build();
         final RecurringJobUIModel recurringJobUIModel = new RecurringJobUIModel(recurringJob);
 
-        assertThat(recurringJobUIModel)
-                .isEqualToIgnoringGivenFields(recurringJob, "locker", "lastScheduledJobsCheck");
+        assertThat(recurringJobUIModel).isEqualToComparingFieldByField(recurringJob);
     }
 
 }
