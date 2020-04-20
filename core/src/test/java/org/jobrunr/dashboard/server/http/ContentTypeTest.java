@@ -18,47 +18,47 @@ import static org.jobrunr.dashboard.server.http.ContentType.TEXT_PLAIN;
 class ContentTypeTest {
 
     @Test
-    void testHtmlContentType() {
+    public void testHtmlContentType() {
         assertThat(ContentType.from(Path.of("index.html"))).isEqualTo(TEXT_HTML);
     }
 
     @Test
-    void testTextContentType() {
+    public void testTextContentType() {
         assertThat(ContentType.from(Path.of("index.txt"))).isEqualTo(TEXT_PLAIN);
     }
 
     @Test
-    void testJsonContentType() {
+    public void testJsonContentType() {
         assertThat(ContentType.from(Path.of("products.json"))).isEqualTo(APPLICATION_JSON);
     }
 
     @Test
-    void testJavascriptContentType() {
+    public void testJavascriptContentType() {
         assertThat(ContentType.from(Path.of("javascript.js"))).isEqualTo(TEXT_JAVASCRIPT);
     }
 
     @Test
-    void testCssContentType() {
+    public void testCssContentType() {
         assertThat(ContentType.from(Path.of("stylesheet.css"))).isEqualTo(TEXT_CSS);
     }
 
     @Test
-    void testPngContentType() {
+    public void testPngContentType() {
         assertThat(ContentType.from(Path.of("image.png"))).isEqualTo(IMAGE_PNG);
     }
 
     @Test
-    void testIcoContentType() {
+    public void testIcoContentType() {
         assertThat(ContentType.from(Path.of("image.ico"))).isEqualTo(IMAGE_X_ICON);
     }
 
     @Test
-    void testJavascriptDebugMapsContentType() {
+    public void testJavascriptDebugMapsContentType() {
         assertThat(ContentType.from(Path.of("debug.map"))).isEqualTo(APPLICATION_OCTET_STREAM);
     }
 
     @Test
-    void testUnknownContentType() {
+    public void testUnknownContentType() {
         assertThatThrownBy(() -> ContentType.from(Path.of("un.known"))).isInstanceOf(IllegalArgumentException.class);
     }
 
