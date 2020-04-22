@@ -1,4 +1,5 @@
-import {CircularProgress} from "@mui/material";
+import React from 'react';
+import {CircularProgress} from "@material-ui/core";
 
 const LoadingIndicator = () => {
     return (
