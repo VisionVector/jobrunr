@@ -1,33 +1,23 @@
 package org.jobrunr.storage.nosql.mongo;
 
 import com.mongodb.MongoClientSettings;
-import com.mongodb.MongoException;
-import com.mongodb.MongoWriteException;
 import com.mongodb.ServerAddress;
-import com.mongodb.bulk.BulkWriteResult;
-import com.mongodb.client.AggregateIterable;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
-import com.mongodb.client.model.Accumulators;
+import com.mongodb.client.model.Facet;
+import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.ReplaceOptions;
-import com.mongodb.client.model.UpdateOneModel;
 import com.mongodb.client.model.UpdateOptions;
 import com.mongodb.client.model.Updates;
 import com.mongodb.client.model.WriteModel;
 import com.mongodb.client.result.DeleteResult;
-import com.mongodb.client.result.InsertOneResult;
 import com.mongodb.client.result.UpdateResult;
 import org.bson.Document;
-import org.bson.UuidRepresentation;
-import org.bson.codecs.UuidCodec;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
 import org.bson.conversions.Bson;
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.JobListVersioner;
-import org.jobrunr.jobs.JobVersioner;
+import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.jobs.states.StateName;
@@ -35,299 +25,145 @@ import org.jobrunr.storage.AbstractStorageProvider;
 import org.jobrunr.storage.BackgroundJobServerStatus;
 import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.jobrunr.storage.JobNotFoundException;
-import org.jobrunr.storage.JobRunrMetadata;
 import org.jobrunr.storage.JobStats;
-import org.jobrunr.storage.RecurringJobsResult;
+import org.jobrunr.storage.Page;
+import org.jobrunr.storage.PageRequest;
 import org.jobrunr.storage.ServerTimedOutException;
 import org.jobrunr.storage.StorageException;
-import org.jobrunr.storage.navigation.AmountRequest;
-import org.jobrunr.storage.navigation.OffsetBasedPageRequest;
-import org.jobrunr.storage.nosql.NoSqlStorageProvider;
-import org.jobrunr.storage.nosql.mongo.mapper.BackgroundJobServerStatusDocumentMapper;
-import org.jobrunr.storage.nosql.mongo.mapper.JobDocumentMapper;
-import org.jobrunr.storage.nosql.mongo.mapper.MetadataDocumentMapper;
-import org.jobrunr.storage.nosql.mongo.mapper.MongoDBAmountRequestMapper;
 import org.jobrunr.utils.resilience.RateLimiter;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
-import static com.mongodb.client.model.Aggregates.group;
+import static com.mongodb.client.model.Aggregates.facet;
 import static com.mongodb.client.model.Aggregates.limit;
-import static com.mongodb.client.model.Aggregates.match;
-import static com.mongodb.client.model.Aggregates.project;
-import static com.mongodb.client.model.Aggregates.sort;
+import static com.mongodb.client.model.Aggregates.sortByCount;
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
-import static com.mongodb.client.model.Filters.in;
 import static com.mongodb.client.model.Filters.lt;
-import static com.mongodb.client.model.Filters.ne;
-import static com.mongodb.client.model.Projections.excludeId;
-import static com.mongodb.client.model.Projections.fields;
 import static com.mongodb.client.model.Projections.include;
 import static com.mongodb.client.model.Sorts.ascending;
 import static com.mongodb.client.model.Sorts.descending;
+import static com.mongodb.client.model.Sorts.orderBy;
 import static java.util.Arrays.asList;
-import static java.util.Arrays.stream;
-import static java.util.Collections.singletonList;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toSet;
-import static org.jobrunr.JobRunrException.shouldNotHappenException;
 import static org.jobrunr.jobs.states.StateName.AWAITING;
-import static org.jobrunr.jobs.states.StateName.DELETED;
 import static org.jobrunr.jobs.states.StateName.ENQUEUED;
 import static org.jobrunr.jobs.states.StateName.FAILED;
 import static org.jobrunr.jobs.states.StateName.PROCESSING;
 import static org.jobrunr.jobs.states.StateName.SCHEDULED;
 import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
-import static org.jobrunr.jobs.states.StateName.areAllStateNames;
-import static org.jobrunr.storage.JobRunrMetadata.toId;
-import static org.jobrunr.storage.StorageProviderUtils.BackgroundJobServers;
-import static org.jobrunr.storage.StorageProviderUtils.DatabaseOptions;
-import static org.jobrunr.storage.StorageProviderUtils.DatabaseOptions.CREATE;
-import static org.jobrunr.storage.StorageProviderUtils.DatabaseOptions.SKIP_CREATE;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs.FIELD_UPDATED_AT;
-import static org.jobrunr.storage.StorageProviderUtils.Metadata;
-import static org.jobrunr.storage.StorageProviderUtils.RecurringJobs;
-import static org.jobrunr.storage.StorageProviderUtils.elementPrefixer;
-import static org.jobrunr.storage.nosql.mongo.MongoUtils.fromMicroseconds;
-import static org.jobrunr.storage.nosql.mongo.MongoUtils.getIdAsUUID;
-import static org.jobrunr.storage.nosql.mongo.MongoUtils.toMicroSeconds;
-import static org.jobrunr.utils.reflection.ReflectionUtils.findMethod;
+import static org.jobrunr.utils.JobUtils.getJobSignature;
 import static org.jobrunr.utils.resilience.RateLimiter.Builder.rateLimit;
 import static org.jobrunr.utils.resilience.RateLimiter.SECOND;
 
-public class MongoDBStorageProvider extends AbstractStorageProvider implements NoSqlStorageProvider {
+public class MongoDBStorageProvider extends AbstractStorageProvider {
 
-    public static final String DEFAULT_DB_NAME = "jobrunr";
-
-    private static final MongoDBAmountRequestMapper pageRequestMapper = new MongoDBAmountRequestMapper();
-
-    private final String databaseName;
-    private final MongoClient mongoClient;
-    private final MongoDatabase jobrunrDatabase;
     private final MongoCollection<Document> jobCollection;
     private final MongoCollection<Document> recurringJobCollection;
     private final MongoCollection<Document> backgroundJobServerCollection;
-    private final MongoCollection<Document> metadataCollection;
-    private final String collectionPrefix;
+    private final MongoCollection<Document> jobStatsCollection;
 
     private JobDocumentMapper jobDocumentMapper;
     private BackgroundJobServerStatusDocumentMapper backgroundJobServerStatusDocumentMapper;
-    private MetadataDocumentMapper metadataDocumentMapper;
 
     public MongoDBStorageProvider(String hostName, int port) {
         this(MongoClients.create(
                 MongoClientSettings.builder()
-                        .applyToClusterSettings(builder -> builder.hosts(singletonList(new ServerAddress(hostName, port))))
-                        .codecRegistry(CodecRegistries.fromRegistries(
-                                CodecRegistries.fromCodecs(new UuidCodec(UuidRepresentation.STANDARD)),
-                                MongoClientSettings.getDefaultCodecRegistry()
-                        ))
+                        .applyToClusterSettings(builder -> builder.hosts(asList(new ServerAddress(hostName, port))))
                         .build()));
     }
 
     public MongoDBStorageProvider(MongoClient mongoClient) {
-        this(mongoClient, rateLimit().at1Request().per(SECOND));
-    }
-
-    public MongoDBStorageProvider(MongoClient mongoClient, String dbName) {
-        this(mongoClient, dbName, null, CREATE, rateLimit().at1Request().per(SECOND));
-    }
-
-    public MongoDBStorageProvider(MongoClient mongoClient, String dbName, DatabaseOptions databaseOptions) {
-        this(mongoClient, dbName, null, databaseOptions, rateLimit().at1Request().per(SECOND));
-    }
-
-    public MongoDBStorageProvider(MongoClient mongoClient, String dbName, String collectionPrefix) {
-        this(mongoClient, dbName, collectionPrefix, CREATE, rateLimit().at1Request().per(SECOND));
-    }
-
-    public MongoDBStorageProvider(MongoClient mongoClient, String dbName, String collectionPrefix, DatabaseOptions databaseOptions) {
-        this(mongoClient, dbName, collectionPrefix, databaseOptions, rateLimit().at1Request().per(SECOND));
+        this(mongoClient.getDatabase("jobrunr"));
     }
 
     public MongoDBStorageProvider(MongoClient mongoClient, RateLimiter changeListenerNotificationRateLimit) {
-        this(mongoClient, null, null, CREATE, changeListenerNotificationRateLimit);
+        this(mongoClient.getDatabase("jobrunr"), changeListenerNotificationRateLimit);
     }
 
-    public MongoDBStorageProvider(MongoClient mongoClient, DatabaseOptions databaseOptions, RateLimiter changeListenerNotificationRateLimit) {
-        this(mongoClient, null, null, databaseOptions, changeListenerNotificationRateLimit);
+    public MongoDBStorageProvider(MongoDatabase mongoDatabase) {
+        this(mongoDatabase, rateLimit().at2Requests().per(SECOND));
     }
 
-    public MongoDBStorageProvider(MongoClient mongoClient, String dbName, String collectionPrefix, DatabaseOptions databaseOptions, RateLimiter changeListenerNotificationRateLimit) {
+    public MongoDBStorageProvider(MongoDatabase mongoDatabase, RateLimiter changeListenerNotificationRateLimit) {
         super(changeListenerNotificationRateLimit);
-        validateMongoClient(mongoClient);
+        jobCollection = mongoDatabase.getCollection("jobs", Document.class);
+        jobCollection.createIndex(Indexes.ascending("state"));
+        jobCollection.createIndex(Indexes.ascending("jobSignature"));
+        jobCollection.createIndex(Indexes.ascending("updatedAt"));
+        jobCollection.createIndex(Indexes.descending("updatedAt"));
 
-        this.databaseName = ofNullable(dbName).orElse(DEFAULT_DB_NAME);
-        this.collectionPrefix = collectionPrefix;
-        this.mongoClient = mongoClient;
-
-        setUpStorageProvider(databaseOptions);
-
-        jobrunrDatabase = mongoClient.getDatabase(databaseName);
-        jobCollection = jobrunrDatabase.getCollection(elementPrefixer(collectionPrefix, Jobs.NAME), Document.class);
-        recurringJobCollection = jobrunrDatabase.getCollection(elementPrefixer(collectionPrefix, RecurringJobs.NAME), Document.class);
-        backgroundJobServerCollection = jobrunrDatabase.getCollection(elementPrefixer(collectionPrefix, BackgroundJobServers.NAME), Document.class);
-        metadataCollection = jobrunrDatabase.getCollection(elementPrefixer(collectionPrefix, Metadata.NAME), Document.class);
+        recurringJobCollection = mongoDatabase.getCollection("recurring_jobs", Document.class);
+        backgroundJobServerCollection = mongoDatabase.getCollection("background_job_servers", Document.class);
+        jobStatsCollection = mongoDatabase.getCollection("job_stats", Document.class);
     }
 
     @Override
     public void setJobMapper(JobMapper jobMapper) {
         this.jobDocumentMapper = new JobDocumentMapper(jobMapper);
         this.backgroundJobServerStatusDocumentMapper = new BackgroundJobServerStatusDocumentMapper();
-        this.metadataDocumentMapper = new MetadataDocumentMapper();
-    }
-
-    @Override
-    public void setUpStorageProvider(DatabaseOptions databaseOptions) {
-        if (databaseOptions == CREATE) {
-            runMigrations(mongoClient, databaseName, collectionPrefix);
-        } else if (databaseOptions == SKIP_CREATE) {
-            validateTables(mongoClient, databaseName, collectionPrefix);
-        }
     }
 
     @Override
     public void announceBackgroundJobServer(BackgroundJobServerStatus serverStatus) {
-        InsertOneResult result = this.backgroundJobServerCollection.insertOne(backgroundJobServerStatusDocumentMapper.toInsertDocument(serverStatus));
-        if (!result.wasAcknowledged()) {
-            throw new StorageException("Unable to announce BackgroundJobServer.");
-        }
+        this.backgroundJobServerCollection.insertOne(backgroundJobServerStatusDocumentMapper.toInsertDocument(serverStatus));
     }
 
     @Override
     public boolean signalBackgroundJobServerAlive(BackgroundJobServerStatus serverStatus) {
-        final UpdateResult updateResult = this.backgroundJobServerCollection.updateOne(eq(toMongoId(BackgroundJobServers.FIELD_ID), serverStatus.getId()), backgroundJobServerStatusDocumentMapper.toUpdateDocument(serverStatus));
+        final UpdateResult updateResult = this.backgroundJobServerCollection.updateOne(eq("_id", serverStatus.getId()), backgroundJobServerStatusDocumentMapper.toUpdateDocument(serverStatus));
         if (updateResult.getModifiedCount() < 1) {
             throw new ServerTimedOutException(serverStatus, new StorageException("BackgroundJobServer with id " + serverStatus.getId() + " was not found"));
         }
-        final Document document = this.backgroundJobServerCollection.find(eq(toMongoId(Jobs.FIELD_ID), serverStatus.getId())).projection(include(BackgroundJobServers.FIELD_IS_RUNNING)).first();
-        return document != null && document.getBoolean(BackgroundJobServers.FIELD_IS_RUNNING);
-    }
-
-    @Override
-    public void signalBackgroundJobServerStopped(BackgroundJobServerStatus serverStatus) {
-        this.backgroundJobServerCollection.deleteOne(eq(toMongoId(BackgroundJobServers.FIELD_ID), serverStatus.getId()));
+        final Document document = this.backgroundJobServerCollection.find(eq("_id", serverStatus.getId())).projection(include("running")).first();
+        return document.getBoolean("running");
     }
 
     @Override
     public List<BackgroundJobServerStatus> getBackgroundJobServers() {
-        return this.backgroundJobServerCollection
-                .find()
-                .sort(ascending(BackgroundJobServers.FIELD_FIRST_HEARTBEAT))
-                .map(backgroundJobServerStatusDocumentMapper::toBackgroundJobServerStatus)
-                .into(new ArrayList<>());
-    }
-
-    @Override
-    public UUID getLongestRunningBackgroundJobServerId() {
-        return this.backgroundJobServerCollection
-                .find()
-                .sort(ascending(BackgroundJobServers.FIELD_FIRST_HEARTBEAT))
-                .projection(include(toMongoId(BackgroundJobServers.FIELD_ID)))
-                .map(MongoUtils::getIdAsUUID)
-                .first();
+        return this.backgroundJobServerCollection.find().map(backgroundJobServerStatusDocumentMapper::toBackgroundJobServerStatus).into(new ArrayList<>());
     }
 
     @Override
     public int removeTimedOutBackgroundJobServers(Instant heartbeatOlderThan) {
-        final DeleteResult deleteResult = this.backgroundJobServerCollection.deleteMany(lt(BackgroundJobServers.FIELD_LAST_HEARTBEAT, heartbeatOlderThan));
+        final DeleteResult deleteResult = this.backgroundJobServerCollection.deleteMany(lt("lastHeartbeat", heartbeatOlderThan));
         return (int) deleteResult.getDeletedCount();
     }
 
     @Override
-    public void saveMetadata(JobRunrMetadata metadata) {
-        try {
-            this.metadataCollection.updateOne(eq(toMongoId(Metadata.FIELD_ID), metadata.getId()), metadataDocumentMapper.toUpdateDocument(metadata), new UpdateOptions().upsert(true));
-            notifyMetadataChangeListeners();
-        } catch (MongoException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public List<JobRunrMetadata> getMetadata(String name) {
-        return metadataCollection.find(eq(Metadata.FIELD_NAME, name))
-                .map(metadataDocumentMapper::toJobRunrMetadata)
-                .into(new ArrayList<>());
-    }
-
-    @Override
-    public JobRunrMetadata getMetadata(String name, String owner) {
-        Document document = metadataCollection.find(eq(toMongoId(Metadata.FIELD_ID), toId(name, owner))).first();
-        return metadataDocumentMapper.toJobRunrMetadata(document);
-    }
-
-    @Override
-    public void deleteMetadata(String name) {
-        try {
-            final DeleteResult deleteResult = metadataCollection.deleteMany(eq(Metadata.FIELD_NAME, name));
-            long deletedCount = deleteResult.getDeletedCount();
-            notifyMetadataChangeListeners(deletedCount > 0);
-        } catch (MongoException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public void deleteMetadata(String name, String owner) {
-        try {
-            final DeleteResult deleteResult = metadataCollection.deleteOne(eq(toMongoId(Metadata.FIELD_ID), JobRunrMetadata.toId(name, owner)));
-            long deletedCount = deleteResult.getDeletedCount();
-            notifyMetadataChangeListeners(deletedCount > 0);
-        } catch (MongoException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
     public Job save(Job job) {
-        try (JobVersioner jobVersioner = new JobVersioner(job)) {
-            if (jobVersioner.isNewJob()) {
-                jobCollection.insertOne(jobDocumentMapper.toInsertDocument(job));
-            } else {
-                final UpdateOneModel<Document> updateModel = jobDocumentMapper.toUpdateOneModel(job);
-                final UpdateResult updateResult = jobCollection.updateOne(updateModel.getFilter(), updateModel.getUpdate());
-                if (updateResult.getModifiedCount() < 1) {
-                    throw new ConcurrentJobModificationException(job);
-                }
+        if (job.getId() == null) {
+            job.setId(UUID.randomUUID());
+            jobCollection.insertOne(jobDocumentMapper.toInsertDocument(job));
+        } else {
+            final UpdateResult updateResult = jobCollection.updateOne(and(eq("_id", job.getId()), eq("version", job.increaseVersion())), jobDocumentMapper.toUpdateDocument(job));
+            if (updateResult.getModifiedCount() < 1) {
+                throw new ConcurrentJobModificationException(job.getId());
             }
-            jobVersioner.commitVersion();
-        } catch (MongoWriteException e) {
-            if (e.getError().getCode() == 11000) throw new ConcurrentJobModificationException(job, e);
-            throw new StorageException(e);
-        } catch (MongoException e) {
-            throw new StorageException(e);
         }
-        notifyJobStatsOnChangeListeners();
+        notifyOnChangeListeners();
         return job;
     }
 
     @Override
-    public int deletePermanently(UUID id) {
-        final DeleteResult result = jobCollection.deleteOne(eq(toMongoId(Jobs.FIELD_ID), id));
+    public int delete(UUID id) {
+        final DeleteResult result = jobCollection.deleteOne(eq("_id", id));
         final int deletedCount = (int) result.getDeletedCount();
-        notifyJobStatsOnChangeListenersIf(deletedCount > 0);
+        notifyOnChangeListenersIf(deletedCount > 0);
         return deletedCount;
     }
 
     @Override
     public Job getJobById(UUID id) {
-        final Document document = jobCollection.find(eq(toMongoId(Jobs.FIELD_ID), id)).projection(include(Jobs.FIELD_JOB_AS_JSON)).first();
+        final Document document = jobCollection.find(eq("_id", id)).projection(include("jobAsJson")).first();
         if (document != null) {
             return jobDocumentMapper.toJob(document);
         }
@@ -335,252 +171,168 @@ public class MongoDBStorageProvider extends AbstractStorageProvider implements N
     }
 
     @Override
-    public long countJobs(StateName state) {
-        return jobCollection.countDocuments(eq(Jobs.FIELD_STATE, state.name()));
-    }
-
-    @Override
-    public List<Job> getJobList(StateName state, Instant updatedBefore, AmountRequest amountRequest) {
-        return findJobs(and(eq(Jobs.FIELD_STATE, state.name()), lt(Jobs.FIELD_UPDATED_AT, toMicroSeconds(updatedBefore))), amountRequest);
-    }
-
-    @Override
-    public List<Job> getJobList(StateName state, AmountRequest amountRequest) {
-        return findJobs(eq(Jobs.FIELD_STATE, state.name()), amountRequest);
-    }
-
-    @Override
-    public List<Job> getCarbonAwareJobList(Instant deadlineBefore, AmountRequest amountRequest) {
-        return findJobs(and(eq(Jobs.FIELD_STATE, AWAITING), lt(Jobs.FIELD_SCHEDULED_AT, toMicroSeconds(deadlineBefore))), amountRequest);
-    }
-
-    @Override
-    public List<Job> getScheduledJobs(Instant scheduledBefore, AmountRequest amountRequest) {
-        return findJobs(and(eq(Jobs.FIELD_STATE, SCHEDULED), lt(Jobs.FIELD_SCHEDULED_AT, toMicroSeconds(scheduledBefore))), amountRequest);
-    }
-
-    @Override
     public List<Job> save(List<Job> jobs) {
-        if (jobs.isEmpty()) return jobs;
-
-        try (JobListVersioner jobListVersioner = new JobListVersioner(jobs)) {
-            if (jobListVersioner.areNewJobs()) {
-                final List<Document> jobsToInsert = jobs.stream()
-                        .map(job -> jobDocumentMapper.toInsertDocument(job))
-                        .collect(toList());
-                jobCollection.insertMany(jobsToInsert);
-            } else {
-                final List<WriteModel<Document>> jobsToUpdate = jobs.stream()
-                        .map(job -> jobDocumentMapper.toUpdateOneModel(job))
-                        .collect(toList());
-                final BulkWriteResult bulkWriteResult = jobCollection.bulkWrite(jobsToUpdate);
-                if (bulkWriteResult.getModifiedCount() != jobs.size()) {
-                    //ugly workaround as we do not know which document did not update due to concurrent modification exception. So, we download them all and compare the lastUpdated
-                    final Map<UUID, Long> mongoDbDocuments = new HashMap<>();
-                    jobCollection
-                            .find(in(toMongoId(Jobs.FIELD_ID), jobs.stream().map(Job::getId).collect(toList())))
-                            .projection(include(Jobs.FIELD_ID, FIELD_UPDATED_AT))
-                            .forEach(doc -> mongoDbDocuments.put(getIdAsUUID(doc), doc.getLong(FIELD_UPDATED_AT)));
-
-                    final List<Job> concurrentModifiedJobs = jobs.stream()
-                            .filter(job -> toMicroSeconds(job.getUpdatedAt()) != mongoDbDocuments.get(job.getId()))
-                            .collect(toList());
-                    jobListVersioner.rollbackVersions(concurrentModifiedJobs);
-                    throw new ConcurrentJobModificationException(concurrentModifiedJobs);
-                }
+        if (areNewJobs(jobs)) {
+            if (notAllJobsAreNew(jobs)) {
+                throw new IllegalArgumentException("All jobs must be either new (with id == null) or existing (with id != null)");
             }
-            jobListVersioner.commitVersions();
-        } catch (MongoException e) {
-            throw new StorageException(e);
+            final List<Document> jobsToInsert = jobs.stream()
+                    .peek(job -> job.setId(UUID.randomUUID()))
+                    .map(job -> jobDocumentMapper.toInsertDocument(job))
+                    .collect(toList());
+            jobCollection.insertMany(jobsToInsert);
+        } else {
+            if (notAllJobsAreExisting(jobs)) {
+                throw new IllegalArgumentException("All jobs must be either new (with id == null) or existing (with id != null)");
+            }
+            final List<WriteModel<Document>> jobsToUpdate = jobs.stream()
+                    .map(job -> jobDocumentMapper.toUpdateOneModel(job))
+                    .collect(toList());
+            jobCollection.bulkWrite(jobsToUpdate);
         }
-        notifyJobStatsOnChangeListenersIf(!jobs.isEmpty());
+        notifyOnChangeListenersIf(jobs.size() > 0);
         return jobs;
     }
 
     @Override
-    public int deleteJobsPermanently(StateName state, Instant updatedBefore) {
-        final DeleteResult deleteResult = jobCollection.deleteMany(and(eq(Jobs.FIELD_STATE, state.name()), lt(FIELD_UPDATED_AT, toMicroSeconds(updatedBefore))));
+    public List<Job> getJobs(StateName state, Instant updatedBefore, PageRequest pageRequest) {
+        final Bson sortOrder = pageRequest.getOrder() == PageRequest.Order.ASC ? ascending("updatedAt") : descending("updatedAt");
+        return jobCollection
+                .find(and(eq("state", state.name()), lt("updatedAt", toMicroSeconds(updatedBefore))))
+                .sort(orderBy(sortOrder))
+                .skip((int) pageRequest.getOffset())
+                .limit(pageRequest.getLimit())
+                .projection(include("jobAsJson"))
+                .map(jobDocumentMapper::toJob)
+                .into(new ArrayList<>());
+    }
+
+    @Override
+    public List<Job> getScheduledJobs(Instant scheduledBefore, PageRequest pageRequest) {
+        final Bson sortOrder = pageRequest.getOrder() == PageRequest.Order.ASC ? ascending("updatedAt") : descending("updatedAt");
+        return jobCollection
+                .find(and(eq("state", SCHEDULED.name()), lt("scheduledAt", toMicroSeconds(scheduledBefore))))
+                .sort(orderBy(sortOrder))
+                .skip((int) pageRequest.getOffset())
+                .limit(pageRequest.getLimit())
+                .projection(include("jobAsJson"))
+                .map(jobDocumentMapper::toJob)
+                .into(new ArrayList<>());
+    }
+
+    @Override
+    public Long countJobs(StateName state) {
+        return jobCollection.countDocuments(eq("state", state.name()));
+    }
+
+    @Override
+    public List<Job> getJobs(StateName state, PageRequest pageRequest) {
+        final Bson sortOrder = pageRequest.getOrder() == PageRequest.Order.ASC ? ascending("updatedAt") : descending("updatedAt");
+        return jobCollection
+                .find(eq("state", state.name()))
+                .sort(orderBy(sortOrder))
+                .skip((int) pageRequest.getOffset())
+                .limit(pageRequest.getLimit())
+                .projection(include("jobAsJson"))
+                .map(jobDocumentMapper::toJob)
+                .into(new ArrayList<>());
+    }
+
+    @Override
+    public Page<Job> getJobPage(StateName state, PageRequest pageRequest) {
+        long count = countJobs(state);
+        if (count > 0) {
+            List<Job> jobs = getJobs(state, pageRequest);
+            return new Page<>(count, jobs, pageRequest);
+        }
+        return new Page<>(0, new ArrayList<>(), pageRequest);
+    }
+
+    @Override
+    public int deleteJobs(StateName state, Instant updatedBefore) {
+        final DeleteResult deleteResult = jobCollection.deleteMany(and(eq("state", state.name()), lt("updatedAt", toMicroSeconds(updatedBefore))));
         final long deletedCount = deleteResult.getDeletedCount();
-        notifyJobStatsOnChangeListenersIf(deletedCount > 0);
+        notifyOnChangeListenersIf(deletedCount > 0);
         return (int) deletedCount;
     }
 
     @Override
-    public Set<String> getDistinctJobSignatures(StateName... states) {
-        return jobCollection
-                .distinct(Jobs.FIELD_JOB_SIGNATURE, in(Jobs.FIELD_STATE, stream(states).map(Enum::name).collect(toSet())), String.class)
-                .into(new HashSet<>());
-    }
-
-    @Override
-    public Instant getRecurringJobLatestScheduledInstant(String recurringJobId, StateName... states) {
-        if (areAllStateNames(states)) {
-            return jobCollection.find(eq(Jobs.FIELD_RECURRING_JOB_ID, recurringJobId))
-                    .projection(fields(excludeId(), include(Jobs.FIELD_SCHEDULED_AT)))
-                    .sort(descending(Jobs.FIELD_SCHEDULED_AT)).limit(1)
-                    .map(r -> fromMicroseconds(r.getLong(Jobs.FIELD_SCHEDULED_AT)))
-                    .first();
-        }
-        return jobCollection.find(and(in(Jobs.FIELD_STATE, stream(states).map(Enum::name).collect(toSet())), eq(Jobs.FIELD_RECURRING_JOB_ID, recurringJobId)))
-                .projection(fields(excludeId(), include(Jobs.FIELD_SCHEDULED_AT)))
-                .sort(descending(Jobs.FIELD_SCHEDULED_AT)).limit(1)
-                .map(r -> fromMicroseconds(r.getLong(Jobs.FIELD_SCHEDULED_AT)))
-                .first();
+    public boolean exists(JobDetails jobDetails, StateName state) {
+        return jobCollection.countDocuments(and(eq("state", state.name()), eq("jobSignature", getJobSignature(jobDetails)))) > 0;
     }
 
     @Override
     public RecurringJob saveRecurringJob(RecurringJob recurringJob) {
-        recurringJobCollection.replaceOne(eq(toMongoId(RecurringJobs.FIELD_ID), recurringJob.getId()), jobDocumentMapper.toInsertDocument(recurringJob), new ReplaceOptions().upsert(true));
+        recurringJobCollection.replaceOne(eq("_id", recurringJob.getId()), jobDocumentMapper.toInsertDocument(recurringJob), new ReplaceOptions().upsert(true));
         return recurringJob;
     }
 
     @Override
-    public RecurringJobsResult getRecurringJobs() {
-        ArrayList<RecurringJob> recurringJobs = recurringJobCollection.find().map(jobDocumentMapper::toRecurringJob).into(new ArrayList<>());
-        return new RecurringJobsResult(recurringJobs);
-    }
-
-    @Override
-    public boolean recurringJobsUpdated(Long recurringJobsUpdatedHash) {
-        AggregateIterable<Document> lastModifiedHash = recurringJobCollection.aggregate(asList(
-                sort(ascending(RecurringJobs.FIELD_CREATED_AT)),
-                group("$last_modified_hash", Accumulators.sum(RecurringJobs.FIELD_CREATED_AT, '$' + RecurringJobs.FIELD_CREATED_AT)),
-                limit(1)));
-        if (lastModifiedHash.first() != null) {
-            Long value = lastModifiedHash.first().getLong(RecurringJobs.FIELD_CREATED_AT);
-            return !recurringJobsUpdatedHash.equals(value);
-        }
-        return !recurringJobsUpdatedHash.equals(0L);
+    public List<RecurringJob> getRecurringJobs() {
+        return recurringJobCollection.find().map(jobDocumentMapper::toRecurringJob).into(new ArrayList<>());
     }
 
     @Override
     public int deleteRecurringJob(String id) {
-        final DeleteResult deleteResult = recurringJobCollection.deleteOne(eq(toMongoId(RecurringJobs.FIELD_ID), id));
+        final DeleteResult deleteResult = recurringJobCollection.deleteOne(eq("_id", id));
         return (int) deleteResult.getDeletedCount();
     }
 
     @Override
     public JobStats getJobStats() {
-        Instant instant = Instant.now();
-        final Document succeededJobStats = metadataCollection.find(eq(toMongoId(Metadata.FIELD_ID), Metadata.STATS_ID)).first();
-        final long allTimeSucceededCount = (succeededJobStats != null ? ((Number) succeededJobStats.get(Metadata.FIELD_VALUE)).longValue() : 0L);
+        final Document jobStats = jobStatsCollection.find(eq("_id", "stats")).first();
+        final List<Document> aggregates = jobCollection.aggregate(asList(facet(new Facet("state", sortByCount("$state"), limit(7))))).first().get("state", List.class);
 
-        final List<Document> stateAggregation = jobCollection.aggregate(asList(
-                        match(ne(Jobs.FIELD_STATE, null)),
-                        project(fields(excludeId(), include(Jobs.FIELD_STATE))),
-                        group("$state", Accumulators.sum(Jobs.FIELD_STATE, 1)),
-                        limit(10)))
-                .into(new ArrayList<>());
+        Long awaiting = getCount(AWAITING, jobStats, aggregates);
+        Long scheduled = getCount(SCHEDULED, jobStats, aggregates);
+        Long enqueued = getCount(ENQUEUED, jobStats, aggregates);
+        Long processing = getCount(PROCESSING, jobStats, aggregates);
+        Long failed = getCount(FAILED, jobStats, aggregates);
+        Long succeeded = getCount(SUCCEEDED, jobStats, aggregates);
 
-
-        Long awaitingCount = getCount(AWAITING, stateAggregation);
-        Long scheduledCount = getCount(SCHEDULED, stateAggregation);
-        Long enqueuedCount = getCount(ENQUEUED, stateAggregation);
-        Long processingCount = getCount(PROCESSING, stateAggregation);
-        Long succeededCount = getCount(SUCCEEDED, stateAggregation);
-        Long failedCount = getCount(FAILED, stateAggregation);
-        Long deletedCount = getCount(DELETED, stateAggregation);
-
-        final long total = scheduledCount + enqueuedCount + processingCount + succeededCount + failedCount;
         final int recurringJobCount = (int) recurringJobCollection.countDocuments();
         final int backgroundJobServerCount = (int) backgroundJobServerCollection.countDocuments();
 
         return new JobStats(
-                instant,
-                total,
-                awaitingCount,
-                scheduledCount,
-                enqueuedCount,
-                processingCount,
-                failedCount,
-                succeededCount,
-                allTimeSucceededCount,
-                deletedCount,
+                7L,
+                awaiting,
+                scheduled,
+                enqueued,
+                processing,
+                failed,
+                succeeded,
                 recurringJobCount,
                 backgroundJobServerCount
         );
     }
 
     @Override
-    public void publishTotalAmountOfSucceededJobs(int amount) {
-        metadataCollection.updateOne(eq(toMongoId(Metadata.FIELD_ID), Metadata.STATS_ID), Updates.inc(Metadata.FIELD_VALUE, amount), new UpdateOptions().upsert(true));
+    public void publishJobStatCounter(StateName state, int amount) {
+        jobStatsCollection.updateOne(eq("_id", "stats"), Updates.inc(state.name(), amount), new UpdateOptions().upsert(true));
     }
 
-    private Long getCount(StateName stateName, List<Document> aggregates) {
-        Predicate<Document> statePredicate = document -> stateName.name().equals(document.get(toMongoId(Jobs.FIELD_ID)));
-        BiFunction<Optional<Document>, Integer, Integer> count = (document, defaultValue) -> document.map(doc -> doc.getInteger(Jobs.FIELD_STATE)).orElse(defaultValue);
-        return (long) count.apply(aggregates.stream().filter(statePredicate).findFirst(), 0);
+    private boolean notAllJobsAreNew(List<Job> jobs) {
+        return jobs.stream().anyMatch(job -> job.getId() != null);
     }
 
-    public static String toMongoId(String id) {
-        return "_" + id;
+    private boolean notAllJobsAreExisting(List<Job> jobs) {
+        return jobs.stream().anyMatch(job -> job.getId() == null);
     }
 
-    private List<Job> findJobs(Bson query, AmountRequest amountRequest) {
-        return jobCollection
-                .find(query)
-                .sort(pageRequestMapper.mapToSort(amountRequest))
-                .skip((amountRequest instanceof OffsetBasedPageRequest) ? (int) ((OffsetBasedPageRequest) amountRequest).getOffset() : 0)
-                .limit(amountRequest.getLimit())
-                .projection(include(Jobs.FIELD_JOB_AS_JSON))
-                .map(jobDocumentMapper::toJob)
-                .into(new ArrayList<>());
+    private boolean areNewJobs(List<Job> jobs) {
+        return jobs.get(0).getId() == null;
     }
 
-    private void validateMongoClient(MongoClient mongoClient) {
-        Optional<Method> codecRegistryGetter = findMethod(mongoClient, "getCodecRegistry");
-        if (codecRegistryGetter.isPresent()) {
-            try {
-                CodecRegistry codecRegistry = (CodecRegistry) codecRegistryGetter.get().invoke(mongoClient);
-                if (codecRegistry == null) {
-                    throw new StorageException("No CodecRegistry found and JobRunr needs to have a UUID Representation configured.");
-                }
-                UuidCodec uuidCodec = (UuidCodec) codecRegistry.get(UUID.class);
-                if (UuidRepresentation.UNSPECIFIED == uuidCodec.getUuidRepresentation()) {
-                    throw new StorageException("\n" +
-                            "Since release 4.0.0 of the MongoDB Java Driver, the default BSON representation of java.util.UUID values has changed from JAVA_LEGACY to UNSPECIFIED.\n" +
-                            "Applications that store or retrieve UUID values must explicitly specify which representation to use, via the uuidRepresentation property of MongoClientSettings.\n" +
-                            "The good news is that JobRunr works both with the STANDARD as the JAVA_LEGACY uuidRepresentation. Please choose the one most appropriate for your application.");
-                }
-            } catch (IllegalAccessException | InvocationTargetException e) {
-                throw shouldNotHappenException(e);
-            }
-        }
+    private long toMicroSeconds(Instant instant) {
+        return ChronoUnit.MICROS.between(Instant.EPOCH, instant);
     }
 
-    protected void runMigrations(MongoClient mongoClient, String dbName, String collectionPrefix) {
-        new MongoDBCreator(mongoClient, dbName, collectionPrefix).runMigrations();
-    }
+    private Long getCount(StateName stateName, Document jobStats, List<Document> aggregates) {
+        Predicate<Document> statePredicate = document -> stateName.name().equals(document.get("_id"));
+        BiFunction<Optional<Document>, Integer, Integer> count = (document, defaultValue) -> document.map(doc -> doc.getInteger("count")).orElse(defaultValue);
 
-    protected void validateTables(MongoClient mongoClient, String dbName, String collectionPrefix) {
-        new MongoDBCreator(mongoClient, dbName, collectionPrefix).validateCollections();
-    }
-
-    /**
-     * used to perform query analysis for performance tuning
-     */
-    protected void explainQuery(Bson query) {
-        Document explainDocument = new Document();
-        explainDocument.put("find", Jobs.NAME);
-        explainDocument.put("filter", query);
-        Document command = new Document();
-        command.put("explain", explainDocument);
-        final Document document = jobrunrDatabase.runCommand(command);
-        System.out.println(document.toJson());
-    }
-
-    /**
-     * used to perform query analysis for performance tuning
-     */
-    protected void explainAggregation(List<Bson> query, String collectionName) {
-        Document explainDocument = new Document();
-        explainDocument.put("aggregate", collectionName);
-        explainDocument.put("pipeline", query);
-        explainDocument.put("cursor", new Document());
-        Document command = new Document();
-        command.put("explain", explainDocument);
-        command.put("verbosity", "executionStats");
-        final Document document = jobrunrDatabase.runCommand(command);
-        System.out.println(document.toJson());
+        long jobstatsCount = (jobStats != null ? (long) ofNullable(jobStats.getInteger(stateName.name())).orElse(0) : 0L);
+        int aggregateCount = count.apply(aggregates.stream().filter(statePredicate).findFirst(), 0);
+        return jobstatsCount + aggregateCount;
     }
 }
