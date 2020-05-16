@@ -10,7 +10,7 @@ import org.testcontainers.containers.MariaDBContainer;
 @ExtendWith(ForAllSubclassesExtension.class)
 public abstract class AbstractMariaDbStorageProviderTest extends SqlStorageProviderTest {
 
-    protected static MariaDBContainer sqlContainer = (MariaDBContainer) new MariaDBContainer().withEnv("TZ", "UTC");
+    protected static MariaDBContainer sqlContainer = new MariaDBContainer<>().withEnv("TZ", "UTC");
 
     @BeforeAllSubclasses
     public static void startSqlContainer() {
