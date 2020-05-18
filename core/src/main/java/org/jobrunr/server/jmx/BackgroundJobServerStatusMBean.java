@@ -1,27 +1,28 @@
 package org.jobrunr.server.jmx;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 public interface BackgroundJobServerStatusMBean {
     UUID getId();
 
-    String getName();
-
     int getWorkerPoolSize();
-
-    int getPollIntervalInSeconds();
 
     Instant getFirstHeartbeat();
 
     Instant getLastHeartbeat();
 
-    Duration getDeleteSucceededJobsAfter();
-
-    Duration getPermanentlyDeleteDeletedJobsAfter();
+    int getPollIntervalInSeconds();
 
     boolean isRunning();
+
+    void start();
+
+    void pause();
+
+    void resume();
+
+    void stop();
 
     Long getSystemTotalMemory();
 

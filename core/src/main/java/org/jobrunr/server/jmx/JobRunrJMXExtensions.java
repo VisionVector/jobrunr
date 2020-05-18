@@ -2,8 +2,8 @@ package org.jobrunr.server.jmx;
 
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.storage.JobStats;
+import org.jobrunr.storage.JobStorageChangeListener;
 import org.jobrunr.storage.StorageProvider;
-import org.jobrunr.storage.listeners.JobStatsChangeListener;
 
 import javax.management.JMException;
 import javax.management.MBeanServer;
@@ -12,29 +12,22 @@ import javax.management.StandardMBean;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
 
-public class JobRunrJMXExtensions implements JobStatsChangeListener, JobStatsMBean {
+public class JobRunrJMXExtensions implements JobStorageChangeListener, JobStatsMBean {
 
     private JobStats jobStats;
 
-    public JobRunrJMXExtensions(BackgroundJobServer backgroundJobServer, StorageProvider storageProvider, boolean reportJobStatistics) {
+    public JobRunrJMXExtensions(BackgroundJobServer backgroundJobServer, StorageProvider storageProvider) {
         try {
+            onChange(storageProvider.getJobStats());
+            storageProvider.addJobStorageOnChangeListener(this);
+
             MBeanServer server = ManagementFactory.getPlatformMBeanServer();
-
-            // BackgroundJobServer JMX info
             StandardMBean backgroundJobServerMBean = new StandardMBean(backgroundJobServer, BackgroundJobServerMBean.class);
-            server.registerMBean(backgroundJobServerMBean, new ObjectName("org.jobrunr.server:type=BackgroundJobServerInfo,name=BackgroundJobServer"));
-
-            // BackgroundJobServer Status JMX Info
             StandardMBean backgroundJobServerStatusMBean = new StandardMBean(backgroundJobServer.getServerStatus(), BackgroundJobServerStatusMBean.class);
+            StandardMBean backgroundJobServerStatsMBean = new StandardMBean(this, JobStatsMBean.class);
+            server.registerMBean(backgroundJobServerMBean, new ObjectName("org.jobrunr.server:type=BackgroundJobServerInfo,name=BackgroundJobServer"));
             server.registerMBean(backgroundJobServerStatusMBean, new ObjectName("org.jobrunr.server:type=BackgroundJobServerInfo,name=BackgroundJobServerStatus"));
-
-            if (reportJobStatistics) {
-                // JobStats JMX Info
-                onChange(storageProvider.getJobStats());
-                storageProvider.addJobStorageOnChangeListener(this);
-                StandardMBean backgroundJobServerStatsMBean = new StandardMBean(this, JobStatsMBean.class);
-                server.registerMBean(backgroundJobServerStatsMBean, new ObjectName("org.jobrunr.server:type=BackgroundJobServerInfo,name=BackgroundJobServerStatistics"));
-            }
+            server.registerMBean(backgroundJobServerStatsMBean, new ObjectName("org.jobrunr.server:type=BackgroundJobServerInfo,name=BackgroundJobServerStatistics"));
         } catch (JMException e) {
             throw new RuntimeException(e);
         }
@@ -53,6 +46,11 @@ public class JobRunrJMXExtensions implements JobStatsChangeListener, JobStatsMBe
     @Override
     public Long getTotal() {
         return jobStats.getTotal();
+    }
+
+    @Override
+    public Long getAwaiting() {
+        return jobStats.getAwaiting();
     }
 
     @Override
