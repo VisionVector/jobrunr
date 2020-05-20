@@ -1,13 +1,8 @@
 package org.jobrunr.jobs.details.instructions;
 
 import org.jobrunr.JobRunrException;
-import org.jobrunr.jobs.details.JobDetailsBuilder;
-import org.jobrunr.utils.reflection.ReflectionUtils;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 import org.objectweb.asm.Handle;
-
-import java.util.List;
-
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.findParamTypesFromDescriptor;
 
 public class InvokeDynamicInstruction extends AbstractJVMInstruction {
 
@@ -16,7 +11,7 @@ public class InvokeDynamicInstruction extends AbstractJVMInstruction {
     private Handle bootstrapMethodHandle;
     private Object[] bootstrapMethodArguments;
 
-    public InvokeDynamicInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public InvokeDynamicInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
@@ -28,35 +23,17 @@ public class InvokeDynamicInstruction extends AbstractJVMInstruction {
         this.bootstrapMethodArguments = bootstrapMethodArguments;
     }
 
-    public String getName() {
-        return name;
-    }
-
-    public String getDescriptor() {
-        return descriptor;
-    }
-
-    public Handle getBootstrapMethodHandle() {
-        return bootstrapMethodHandle;
-    }
-
-    public Object[] getBootstrapMethodArguments() {
-        return bootstrapMethodArguments;
-    }
-
     @Override
     public Object invokeInstruction() {
         if ("makeConcatWithConstants".equals(name)) {
             String result = bootstrapMethodArguments[0].toString();
-            final List<Class<?>> paramTypes = findParamTypesFromDescriptor(descriptor);
-            while (result.contains("\u0001") && !paramTypes.isEmpty()) {
-                final Class<?> paramType = paramTypes.remove(paramTypes.size() - 1);
-                final Object value = ReflectionUtils.autobox(jobDetailsBuilder.getStack().pollLast(), paramType);
-                result = replaceLast(result, "\u0001", value.toString());
+
+            while (result.contains("\u0001")) {
+                result = replaceLast(result, "\u0001", jobDetailsBuilder.pollLastInstruction().invokeInstruction().toString());
             }
             return result;
         }
-        throw JobRunrException.shouldNotHappenException("Unknown INVOKEDYNAMIC instruction: " + name);
+        throw JobRunrException.shouldNotHappenException("");
     }
 
     public static String replaceLast(String text, String regex, String replacement) {

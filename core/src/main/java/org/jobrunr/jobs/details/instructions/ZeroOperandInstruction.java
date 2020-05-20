@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public abstract class ZeroOperandInstruction extends AbstractJVMInstruction {
 
-    protected ZeroOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public ZeroOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

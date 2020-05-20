@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class IConst3OperandInstruction extends ZeroOperandInstruction {
 
-    public IConst3OperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public IConst3OperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

@@ -1,12 +1,12 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class SingleIntOperandInstruction extends AbstractJVMInstruction {
 
     private int intValue;
 
-    public SingleIntOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public SingleIntOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

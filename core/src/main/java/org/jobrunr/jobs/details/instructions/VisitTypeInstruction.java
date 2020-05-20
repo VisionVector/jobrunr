@@ -1,12 +1,12 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
-public abstract class VisitTypeInstruction extends AbstractJVMInstruction {
+public class VisitTypeInstruction extends AbstractJVMInstruction {
 
-    protected String type;
+    private String type;
 
-    protected VisitTypeInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public VisitTypeInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
@@ -15,4 +15,12 @@ public abstract class VisitTypeInstruction extends AbstractJVMInstruction {
         jobDetailsBuilder.pushInstructionOnStack(this);
     }
 
+    @Override
+    public Object invokeInstruction() {
+        return null;
+    }
+
+    public String getType() {
+        return type;
+    }
 }

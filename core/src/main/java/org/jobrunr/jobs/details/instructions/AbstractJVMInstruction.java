@@ -1,23 +1,20 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public abstract class AbstractJVMInstruction {
 
-    public static final Object DO_NOT_PUT_ON_STACK = new Object();
+    protected final JobDetailsFinderContext jobDetailsBuilder;
 
-    protected final JobDetailsBuilder jobDetailsBuilder;
+    protected int nbrInStack;
 
-    protected AbstractJVMInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public AbstractJVMInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         this.jobDetailsBuilder = jobDetailsBuilder;
     }
 
     public abstract Object invokeInstruction();
 
-    public void invokeInstructionAndPushOnStack() {
-        Object result = invokeInstruction();
-        if (result != DO_NOT_PUT_ON_STACK) {
-            jobDetailsBuilder.getStack().add(result);
-        }
+    public void setNbrInStack(int nbrInStack) {
+        this.nbrInStack = nbrInStack;
     }
 }

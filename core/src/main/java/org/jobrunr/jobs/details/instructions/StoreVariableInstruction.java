@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class StoreVariableInstruction extends VisitLocalVariableInstruction {
 
-    public StoreVariableInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public StoreVariableInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
@@ -13,13 +13,8 @@ public class StoreVariableInstruction extends VisitLocalVariableInstruction {
     }
 
     @Override
-    public void invokeInstructionAndPushOnStack() {
-        invokeInstruction(); // nothing to put on the stack
-    }
-
-    @Override
     public Object invokeInstruction() {
-        jobDetailsBuilder.addLocalVariable(jobDetailsBuilder.getStack().pollLast());
-        return null;
+        final AbstractJVMInstruction jvmInstruction = jobDetailsBuilder.getInstructions().remove(nbrInStack - 1);
+        return jvmInstruction.invokeInstruction();
     }
 }

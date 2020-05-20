@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class ALoadOperandInstruction extends VisitLocalVariableInstruction {
 
-    public ALoadOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public ALoadOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 }

@@ -1,15 +1,21 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.JobRunrException;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
-public abstract class VisitFieldInstruction extends AbstractJVMInstruction {
+public class VisitFieldInstruction extends AbstractJVMInstruction {
 
-    protected String owner;
-    protected String name;
-    protected String descriptor;
+    public String owner;
+    public String name;
+    public String descriptor;
 
-    protected VisitFieldInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public VisitFieldInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
+    }
+
+    @Override
+    public Object invokeInstruction() {
+        throw new JobRunrException("Are you trying to enqueue a multiline lambda? Performance-wise this is probaly not a good idea and it is not yet supported. If you do think this must be possible, please create a bug report why and provide the code to reproduce this and the stacktrace");
     }
 
     public void load(String owner, String name, String descriptor) {
