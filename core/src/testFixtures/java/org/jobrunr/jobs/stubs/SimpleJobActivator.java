@@ -9,7 +9,7 @@ import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
 
 public class SimpleJobActivator implements JobActivator {
 
-    private final Map<Class<?>, Object> allServices = new HashMap<>();
+    private Map<Class<?>, Object> allServices = new HashMap<>();
 
     public SimpleJobActivator(Object... services) {
         for (Object service : services) {
@@ -22,15 +22,11 @@ public class SimpleJobActivator implements JobActivator {
         Object anObject = allServices.get(type);
         if (anObject == null) {
             return allServices.keySet().stream()
-                    .filter(type::isAssignableFrom)
+                    .filter(clazz -> type.isAssignableFrom(clazz))
                     .findFirst()
-                    .map(key -> type.cast(allServices.get(key)))
+                    .map(key -> (T) allServices.get(key))
                     .orElse(null);
         }
         return cast(anObject);
-    }
-
-    public void clear() {
-        allServices.clear();
     }
 }
