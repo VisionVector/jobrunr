@@ -1,11 +1,11 @@
 package org.jobrunr.dashboard.server.http;
 
 import com.sun.net.httpserver.HttpExchange;
-import org.jobrunr.dashboard.server.AbstractHttpExchangeHandler;
+import org.jobrunr.dashboard.server.TeenyHttpHandler;
 
 import java.io.IOException;
 
-public class RedirectHttpHandler extends AbstractHttpExchangeHandler {
+public class RedirectHttpHandler implements TeenyHttpHandler {
 
     private final String contextPath;
     private final String to;
@@ -23,6 +23,6 @@ public class RedirectHttpHandler extends AbstractHttpExchangeHandler {
     @Override
     public void handle(HttpExchange httpExchange) throws IOException {
         httpExchange.getResponseHeaders().add("Location", to);
-        httpExchange.sendResponseHeaders(302, -1);
+        httpExchange.sendResponseHeaders(302, 0);
     }
 }
