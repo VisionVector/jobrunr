@@ -1,10 +1,13 @@
 package org.jobrunr.server;
 
+import ch.qos.logback.LoggerAssert;
+import ch.qos.logback.core.read.ListAppender;
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.filters.JobFilters;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.storage.BackgroundJobServerStatus;
+import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.jobrunr.storage.PageRequest;
 import org.jobrunr.storage.StorageProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +42,7 @@ import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.refEq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,12 +61,19 @@ class JobZooKeeperTest {
     private BackgroundJobServerStatus backgroundJobServerStatus;
     private JobZooKeeper jobZooKeeper;
     private BackgroundJobTestFilter logAllStateChangesFilter;
+    private ListAppender logger;
 
     @BeforeEach
     void setUpBackgroundJobZooKeeper() {
         logAllStateChangesFilter = new BackgroundJobTestFilter();
+
         backgroundJobServerStatus = new BackgroundJobServerStatus(15, 10);
-        jobZooKeeper = initializeJobZooKeeper();
+        when(backgroundJobServer.getStorageProvider()).thenReturn(storageProvider);
+        when(backgroundJobServer.getServerStatus()).thenReturn(backgroundJobServerStatus);
+        when(backgroundJobServer.getJobFilters()).thenReturn(new JobFilters(logAllStateChangesFilter));
+        jobZooKeeper = new JobZooKeeper(backgroundJobServer);
+        jobZooKeeper.setIsMaster(true);
+        logger = LoggerAssert.initFor(jobZooKeeper);
     }
 
     @Test
@@ -131,61 +142,6 @@ class JobZooKeeperTest {
     }
 
     @Test
-    void checkForEnqueuedJobsIfLessJobsThanWorkerPoolSizeTheyAreSubmittedNonBlocking() {
-        final Job enqueuedJob = anEnqueuedJob().build();
-        final List<Job> jobs = List.of(enqueuedJob);
-
-        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(), any())).thenReturn(emptyList());
-        lenient().when(storageProvider.getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 10)))).thenReturn(jobs);
-
-        jobZooKeeper.run();
-
-        verify(backgroundJobServer).processJob(enqueuedJob);
-    }
-
-    @Test
-    void checkForEnqueuedJobsIfMoreJobsThanWorkerPoolSizeTheyAreSubmittedBlockingAsItResultsInLessConcurrentJobModifications() {
-//        final List<Job> enqueuedJobs = IntStream.range(0, 11)
-//                .mapToObj(x -> anEnqueuedJob().build())
-//                .collect(toList());
-//
-//        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(), any())).thenReturn(emptyList());
-//        lenient().when(storageProvider.getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 10)))).thenReturn(enqueuedJobs);
-//
-//        jobZooKeeper.run();
-//
-//        verify(backgroundJobServer).processJobs(enqueuedJobs);
-        throw new UnsupportedOperationException();
-    }
-
-    @Test
-    void checkForEnqueuedJobsNotDoneIfRequestedStateIsStopped() {
-        Job enqueuedJob = anEnqueuedJob().build();
-
-        backgroundJobServerStatus.pause();
-
-        jobZooKeeper.run();
-
-        verify(storageProvider, never()).getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 1)));
-        verify(backgroundJobServer, never()).processJob(enqueuedJob);
-    }
-
-    @Test
-    void checkForOrphanedJobs() {
-        final Job orphanedJob = anEnqueuedJob().withState(new ProcessingState(backgroundJobServer.getId())).build();
-        when(storageProvider.getJobs(eq(PROCESSING), any(Instant.class), any()))
-                .thenReturn(
-                        singletonList(orphanedJob),
-                        emptyList()
-                );
-
-        jobZooKeeper.run();
-
-        verify(storageProvider).save(jobsToSaveArgumentCaptor.capture());
-        assertThat(jobsToSaveArgumentCaptor.getValue().get(0)).hasStates(ENQUEUED, PROCESSING, FAILED, SCHEDULED);
-    }
-
-    @Test
     void checkForSucceededJobsThanCanGoToDeletedState() {
         lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(Instant.class), refEq(PageRequest.asc(0, 1000))))
                 .thenReturn(
@@ -201,6 +157,21 @@ class JobZooKeeperTest {
         assertThat(logAllStateChangesFilter.stateChanges).containsExactly("SUCCEEDED->DELETED", "SUCCEEDED->DELETED", "SUCCEEDED->DELETED", "SUCCEEDED->DELETED", "SUCCEEDED->DELETED");
         assertThat(logAllStateChangesFilter.processingPassed).isFalse();
         assertThat(logAllStateChangesFilter.processedPassed).isFalse();
+    }
+
+    @Test
+    void checkForOrphanedJobs() {
+        final Job orphanedJob = anEnqueuedJob().withState(new ProcessingState(backgroundJobServer.getId())).build();
+        when(storageProvider.getJobs(eq(PROCESSING), any(Instant.class), any()))
+                .thenReturn(
+                        singletonList(orphanedJob),
+                        emptyList()
+                );
+
+        jobZooKeeper.run();
+
+        verify(storageProvider).save(jobsToSaveArgumentCaptor.capture());
+        assertThat(jobsToSaveArgumentCaptor.getValue().get(0)).hasStates(ENQUEUED, PROCESSING, FAILED, SCHEDULED);
     }
 
     @Test
@@ -227,20 +198,59 @@ class JobZooKeeperTest {
     }
 
     @Test
-    void evenWhenNoWorkCanBeOnboardedJobsThatAreProcessedAreBeingUpdatedWithAHeartbeat() {
-        backgroundJobServerStatus = new BackgroundJobServerStatus(15, 0);
-        jobZooKeeper = initializeJobZooKeeper();
-
+    void jobsThatAreBeingProcessedButHasBeenDeletedViaDashboardWillStopProcess() {
         final Job job = anEnqueuedJob().withId().build();
         lenient().when(storageProvider.getJobs(eq(ENQUEUED), any())).thenReturn(singletonList(job));
+        doThrow(new ConcurrentJobModificationException(job.getId())).when(storageProvider).save(singletonList(job));
 
         job.startProcessingOn(backgroundJobServer);
         jobZooKeeper.startProcessing(job);
         jobZooKeeper.run();
 
+        assertThat(logger).hasNoWarnLogMessages();
+
         verify(storageProvider).save(singletonList(job));
         ProcessingState processingState = job.getJobState();
         assertThat(processingState.getUpdatedAt()).isAfter(processingState.getCreatedAt());
+    }
+
+    @Test
+    void checkForEnqueuedJobsIfLessJobsThanWorkerPoolSizeTheyAreSubmittedNonBlocking() {
+        final Job enqueuedJob = anEnqueuedJob().build();
+        final List<Job> jobs = List.of(enqueuedJob);
+
+        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(), any())).thenReturn(emptyList());
+        lenient().when(storageProvider.getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 10)))).thenReturn(jobs);
+
+        jobZooKeeper.run();
+
+        verify(backgroundJobServer).processJob(enqueuedJob);
+    }
+
+    @Test
+    void checkForEnqueuedJobsIfMoreJobsThanWorkerPoolSizeTheyAreSubmittedBlockingAsItResultsInLessConcurrentJobModifications() {
+        final List<Job> enqueuedJobs = IntStream.range(0, 11)
+                .mapToObj(x -> anEnqueuedJob().build())
+                .collect(toList());
+
+        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(), any())).thenReturn(emptyList());
+        lenient().when(storageProvider.getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 10)))).thenReturn(enqueuedJobs);
+
+        jobZooKeeper.run();
+
+        verify(backgroundJobServer).processJobs(enqueuedJobs);
+    }
+
+    @Test
+    void checkForEnqueuedJobsNotDoneIfRequestedStateIsStopped() {
+        Job enqueuedJob = anEnqueuedJob().build();
+
+        backgroundJobServerStatus.pause();
+
+        jobZooKeeper.run();
+
+        verify(storageProvider, never()).getJobs(eq(ENQUEUED), refEq(PageRequest.asc(0, 1)));
+        verify(backgroundJobServer, never()).processJob(enqueuedJob);
     }
 
     @Test
@@ -260,12 +270,4 @@ class JobZooKeeperTest {
         assertThat(logAllStateChangesFilter.processedPassed).isFalse();
     }
 
-    private JobZooKeeper initializeJobZooKeeper() {
-        when(backgroundJobServer.getStorageProvider()).thenReturn(storageProvider);
-        when(backgroundJobServer.getServerStatus()).thenReturn(backgroundJobServerStatus);
-        when(backgroundJobServer.getJobFilters()).thenReturn(new JobFilters(logAllStateChangesFilter));
-        final JobZooKeeper jobZooKeeper = new JobZooKeeper(backgroundJobServer);
-        jobZooKeeper.setIsMaster(true);
-        return jobZooKeeper;
-    }
 }
