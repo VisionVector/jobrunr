@@ -1,6 +1,5 @@
 package org.jobrunr.scheduling;
 
-import org.jobrunr.jobs.JobId;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -16,7 +15,7 @@ class JobIdTest {
         final JobId jobId2 = new JobId(uuid);
 
         assertThat(jobId1).isEqualTo(jobId2);
-        assertThat(jobId1).hasSameHashCodeAs(jobId2);
+        assertThat(jobId1.hashCode()).isEqualTo(jobId2.hashCode());
     }
 
     @Test

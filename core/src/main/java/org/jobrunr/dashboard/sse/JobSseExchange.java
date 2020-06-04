@@ -2,15 +2,13 @@ package org.jobrunr.dashboard.sse;
 
 import com.sun.net.httpserver.HttpExchange;
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.JobId;
+import org.jobrunr.scheduling.JobId;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.storage.listeners.JobChangeListener;
 import org.jobrunr.utils.mapper.JsonMapper;
 
 import java.io.IOException;
 
-import static org.jobrunr.jobs.states.StateName.DELETED;
-import static org.jobrunr.jobs.states.StateName.FAILED;
 import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
 
 public class JobSseExchange extends AbstractObjectSseExchange implements JobChangeListener {
@@ -18,7 +16,7 @@ public class JobSseExchange extends AbstractObjectSseExchange implements JobChan
     private final StorageProvider storageProvider;
     private final JobId jobId;
 
-    public JobSseExchange(HttpExchange httpExchange, StorageProvider storageProvider, JsonMapper jsonMapper) throws IOException {
+    public JobSseExchange(HttpExchange httpExchange, JsonMapper jsonMapper, StorageProvider storageProvider) throws IOException {
         super(httpExchange, jsonMapper);
         this.storageProvider = storageProvider;
         this.jobId = getJobId(httpExchange);
@@ -33,7 +31,7 @@ public class JobSseExchange extends AbstractObjectSseExchange implements JobChan
     @Override
     public void onChange(Job job) {
         sendObject(job);
-        if (job.hasState(SUCCEEDED) || job.hasState(FAILED) || job.hasState(DELETED)) {
+        if (job.hasState(SUCCEEDED)) {
             close();
         }
     }

@@ -1,9 +1,9 @@
 package org.jobrunr.storage.listeners;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.JobId;
+import org.jobrunr.scheduling.JobId;
 
-public interface JobChangeListener extends StorageProviderChangeListener, AutoCloseable {
+public interface JobChangeListener extends JobStorageChangeListener, AutoCloseable {
 
     JobId getJobId();
 
