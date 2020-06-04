@@ -6,6 +6,7 @@ import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.jobs.states.StateName;
 import org.jobrunr.scheduling.JobId;
+import org.jobrunr.storage.listeners.JobStorageChangeListener;
 
 import java.time.Instant;
 import java.util.List;
@@ -33,8 +34,6 @@ public interface StorageProvider extends AutoCloseable {
     Job save(Job job);
 
     int delete(UUID id);
-
-    int deletePermanently(UUID id);
 
     Job getJobById(UUID id);
 
@@ -67,5 +66,4 @@ public interface StorageProvider extends AutoCloseable {
     default Job getJobById(JobId jobId) {
         return getJobById(jobId.asUUID());
     }
-
 }

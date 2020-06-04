@@ -109,7 +109,7 @@ public class DefaultSqlStorageProvider extends AbstractStorageProvider implement
     }
 
     @Override
-    public int deletePermanently(UUID id) {
+    public int delete(UUID id) {
         final int amountDeleted = jobTable().deleteById(id);
         notifyOnChangeListenersIf(amountDeleted > 0);
         return amountDeleted;
