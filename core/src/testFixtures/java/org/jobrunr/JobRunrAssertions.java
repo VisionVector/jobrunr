@@ -1,6 +1,7 @@
 package org.jobrunr;
 
 import ch.qos.logback.LoggerAssert;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import net.javacrumbs.jsonunit.assertj.JsonAssert;
 import net.javacrumbs.jsonunit.assertj.JsonAssertions;
@@ -10,7 +11,6 @@ import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.JobAssert;
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.JobDetailsAssert;
-import org.slf4j.ILoggerFactory;
 
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -34,7 +34,7 @@ public class JobRunrAssertions extends Assertions {
         return JsonAssertions.assertThatJson(json);
     }
 
-    public static LoggerAssert assertThat(ListAppender listAppender) {
+    public static LoggerAssert assertThat(ListAppender<ILoggingEvent> listAppender) {
         return LoggerAssert.assertThat(listAppender);
     }
 

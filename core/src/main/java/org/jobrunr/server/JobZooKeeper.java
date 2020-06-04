@@ -14,13 +14,13 @@ import org.jobrunr.storage.StorageProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.text.html.Option;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -42,13 +42,15 @@ public class JobZooKeeper implements Runnable {
     private final List<Job> currentlyProcessedJobs;
     private final AtomicInteger exceptionCount;
     private volatile Boolean isMaster;
+    private final ReentrantLock reentrantLock;
 
     public JobZooKeeper(BackgroundJobServer backgroundJobServer) {
         this.backgroundJobServer = backgroundJobServer;
         this.storageProvider = backgroundJobServer.getStorageProvider();
         this.jobFilters = backgroundJobServer.getJobFilters();
-        this.workDistributionStrategy = new BasicWorkDistributionStrategy(backgroundJobServer);
+        this.workDistributionStrategy = new BasicWorkDistributionStrategy(backgroundJobServer, this);
         this.currentlyProcessedJobs = new CopyOnWriteArrayList<>();
+        this.reentrantLock = new ReentrantLock();
         this.exceptionCount = new AtomicInteger();
     }
 
@@ -68,9 +70,11 @@ public class JobZooKeeper implements Runnable {
 
                 updateJobsThatAreBeingProcessed();
                 checkForEnqueuedJobs();
+            } else {
+                updateJobsThatAreBeingProcessed();
             }
         } catch (Exception e) {
-            if (exceptionCount.incrementAndGet() < 5) {
+            if (exceptionCount.getAndIncrement() < 5) {
                 LOGGER.warn(JobRunrException.SHOULD_NOT_HAPPEN_MESSAGE + " - Processing will continue.", e);
             } else {
                 LOGGER.error("FATAL - JobRunr encountered too many processing exceptions. Shutting down.", shouldNotHappenException(e));
@@ -124,7 +128,7 @@ public class JobZooKeeper implements Runnable {
     }
 
     private void checkForSucceededJobsThanCanGoToDeletedState() {
-        LOGGER.debug("Looking for succeeded jobs that can be deleted... ");
+        LOGGER.debug("Looking for succeeded jobs that can go to the deleted state... ");
         AtomicInteger succeededJobsCounter = new AtomicInteger();
 
         final Instant updatedBefore = now().minus(36, ChronoUnit.HOURS);
@@ -140,7 +144,7 @@ public class JobZooKeeper implements Runnable {
     }
 
     private void checkForJobsThatCanBeDeleted() {
-        LOGGER.debug("Looking for succeeded jobs that can be deleted... ");
+        LOGGER.debug("Looking for deleted jobs that can be deleted permanently... ");
         storageProvider.deleteJobs(StateName.DELETED, now().minus(72, ChronoUnit.HOURS));
     }
 
@@ -150,15 +154,17 @@ public class JobZooKeeper implements Runnable {
     }
 
     private void checkForEnqueuedJobs() {
-        LOGGER.debug("Looking for enqueued jobs... ");
-        final PageRequest workPageRequest = workDistributionStrategy.getWorkPageRequest();
-        if (workPageRequest.getLimit() > 0) {
-            final List<Job> enqueuedJobs = storageProvider.getJobs(StateName.ENQUEUED, workPageRequest);
-            if (enqueuedJobs.size() < workPageRequest.getLimit()) {
-                enqueuedJobs.forEach(backgroundJobServer::processJob);
-            } else {
-                backgroundJobServer.processJobs(enqueuedJobs);
+        try {
+            if (reentrantLock.tryLock()) {
+                LOGGER.warn("Looking for enqueued jobs... ");
+                final PageRequest workPageRequest = workDistributionStrategy.getWorkPageRequest();
+                if (workPageRequest.getLimit() > 0) {
+                    final List<Job> enqueuedJobs = storageProvider.getJobs(StateName.ENQUEUED, workPageRequest);
+                    enqueuedJobs.forEach(backgroundJobServer::processJob);
+                }
             }
+        } finally {
+            reentrantLock.unlock();
         }
     }
 
@@ -201,7 +207,7 @@ public class JobZooKeeper implements Runnable {
                 storageProvider.save(jobs);
                 jobFilters.runOnStateAppliedFilters(jobs);
             } catch (ConcurrentJobModificationException e) {
-                if(exceptionHandler.isPresent()) {
+                if (exceptionHandler.isPresent()) {
                     exceptionHandler.get().handle(e, jobs);
                 } else {
                     throw e;
@@ -216,10 +222,16 @@ public class JobZooKeeper implements Runnable {
 
     public void startProcessing(Job job) {
         currentlyProcessedJobs.add(job);
+        LOGGER.info("Size workQueueSize: " + currentlyProcessedJobs.size());
     }
 
     public void stopProcessing(Job job) {
         currentlyProcessedJobs.remove(job);
+        if (workDistributionStrategy.canOnboardNewWork()) notifyQueueEmpty();
+    }
+
+    public int getWorkQueueSize() {
+        return currentlyProcessedJobs.size();
     }
 
     private interface ExceptionHandler {
