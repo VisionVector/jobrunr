@@ -1,22 +1,15 @@
 package org.jobrunr.storage;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.JobId;
+import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.jobs.states.StateName;
-import org.jobrunr.server.BackgroundJobServer;
-import org.jobrunr.storage.StorageProviderUtils.DatabaseOptions;
-import org.jobrunr.storage.listeners.StorageProviderChangeListener;
-import org.jobrunr.storage.navigation.AmountRequest;
-import org.jobrunr.utils.annotations.LockingJob;
-import org.jobrunr.utils.resilience.Lock;
-import org.jobrunr.utils.resilience.MultiLock;
+import org.jobrunr.scheduling.JobId;
+import org.jobrunr.storage.listeners.JobStorageChangeListener;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 public class ThreadSafeStorageProvider implements StorageProvider {
@@ -28,22 +21,12 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public StorageProviderInfo getStorageProviderInfo() {
-        return storageProvider.getStorageProviderInfo();
-    }
-
-    @Override
-    public void setUpStorageProvider(DatabaseOptions databaseOptions) {
-        storageProvider.setUpStorageProvider(databaseOptions);
-    }
-
-    @Override
-    public void addJobStorageOnChangeListener(StorageProviderChangeListener listener) {
+    public void addJobStorageOnChangeListener(JobStorageChangeListener listener) {
         storageProvider.addJobStorageOnChangeListener(listener);
     }
 
     @Override
-    public void removeJobStorageOnChangeListener(StorageProviderChangeListener listener) {
+    public void removeJobStorageOnChangeListener(JobStorageChangeListener listener) {
         storageProvider.removeJobStorageOnChangeListener(listener);
     }
 
@@ -63,18 +46,8 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public void signalBackgroundJobServerStopped(BackgroundJobServerStatus serverStatus) {
-        storageProvider.signalBackgroundJobServerStopped(serverStatus);
-    }
-
-    @Override
     public List<BackgroundJobServerStatus> getBackgroundJobServers() {
         return storageProvider.getBackgroundJobServers();
-    }
-
-    @Override
-    public UUID getLongestRunningBackgroundJobServerId() {
-        return storageProvider.getLongestRunningBackgroundJobServerId();
     }
 
     @Override
@@ -83,44 +56,22 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public void saveMetadata(JobRunrMetadata metadata) {
-        storageProvider.saveMetadata(metadata);
-    }
-
-    @Override
-    public List<JobRunrMetadata> getMetadata(String key) {
-        return storageProvider.getMetadata(key);
-    }
-
-    @Override
-    public JobRunrMetadata getMetadata(String key, String owner) {
-        return storageProvider.getMetadata(key, owner);
-    }
-
-    @Override
-    public void deleteMetadata(String name) {
-        storageProvider.deleteMetadata(name);
-    }
-
-    @Override
-    public void deleteMetadata(String name, String owner) {
-        storageProvider.deleteMetadata(name, owner);
-    }
-
-    @Override
-    @LockingJob("locks the job so only one thread can save a job at the same time")
     public Job save(Job job) {
-        try (Lock lock = job.lock()) {
-            return storageProvider.save(job);
-        }
+        //try(Lock lock = job.lock()) {
+        return storageProvider.save(job);
+        //}
     }
 
     @Override
-    @LockingJob("locks the job so only one thread can save a job at the same time")
     public List<Job> save(List<Job> jobs) {
-        try (MultiLock lock = new MultiLock(jobs)) {
-            return storageProvider.save(jobs);
-        }
+        //try(MultiLock lock = new MultiLock(jobs)) {
+        return storageProvider.save(jobs);
+        //}
+    }
+
+    @Override
+    public int delete(UUID id) {
+        return storageProvider.delete(id);
     }
 
     @Override
@@ -134,48 +85,38 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public long countJobs(StateName state) {
+    public List<Job> getJobs(StateName state, Instant updatedBefore, PageRequest pageRequest) {
+        return storageProvider.getJobs(state, updatedBefore, pageRequest);
+    }
+
+    @Override
+    public List<Job> getScheduledJobs(Instant scheduledBefore, PageRequest pageRequest) {
+        return storageProvider.getScheduledJobs(scheduledBefore, pageRequest);
+    }
+
+    @Override
+    public Long countJobs(StateName state) {
         return storageProvider.countJobs(state);
     }
 
     @Override
-    public List<Job> getJobList(StateName state, Instant updatedBefore, AmountRequest amountRequest) {
-        return storageProvider.getJobList(state, updatedBefore, amountRequest);
+    public List<Job> getJobs(StateName state, PageRequest pageRequest) {
+        return storageProvider.getJobs(state, pageRequest);
     }
 
     @Override
-    public List<Job> getJobList(StateName state, AmountRequest amountRequest) {
-        return storageProvider.getJobList(state, amountRequest);
+    public Page<Job> getJobPage(StateName state, PageRequest pageRequest) {
+        return storageProvider.getJobPage(state, pageRequest);
     }
 
     @Override
-    public List<Job> getCarbonAwareJobList(Instant deadlineBefore, AmountRequest amountRequest) {
-        return storageProvider.getCarbonAwareJobList(deadlineBefore, amountRequest);
+    public int deleteJobs(StateName state, Instant updatedBefore) {
+        return storageProvider.deleteJobs(state, updatedBefore);
     }
 
     @Override
-    public List<Job> getScheduledJobs(Instant scheduledBefore, AmountRequest amountRequest) {
-        return storageProvider.getScheduledJobs(scheduledBefore, amountRequest);
-    }
-
-    @Override
-    public List<Job> getJobsToProcess(BackgroundJobServer backgroundJobServer, AmountRequest amountRequest) {
-        return storageProvider.getJobsToProcess(backgroundJobServer, amountRequest);
-    }
-
-    @Override
-    public int deleteJobsPermanently(StateName state, Instant updatedBefore) {
-        return storageProvider.deleteJobsPermanently(state, updatedBefore);
-    }
-
-    @Override
-    public Set<String> getDistinctJobSignatures(StateName... states) {
-        return storageProvider.getDistinctJobSignatures(states);
-    }
-
-    @Override
-    public Instant getRecurringJobLatestScheduledInstant(String recurringJobId, StateName... states) {
-        return storageProvider.getRecurringJobLatestScheduledInstant(recurringJobId, states);
+    public boolean exists(JobDetails jobDetails, StateName state) {
+        return storageProvider.exists(jobDetails, state);
     }
 
     @Override
@@ -184,13 +125,8 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public RecurringJobsResult getRecurringJobs() {
+    public List<RecurringJob> getRecurringJobs() {
         return storageProvider.getRecurringJobs();
-    }
-
-    @Override
-    public boolean recurringJobsUpdated(Long recurringJobsUpdatedHash) {
-        return storageProvider.recurringJobsUpdated(recurringJobsUpdatedHash);
     }
 
     @Override
@@ -204,8 +140,8 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public void publishTotalAmountOfSucceededJobs(int amount) {
-        storageProvider.publishTotalAmountOfSucceededJobs(amount);
+    public void publishJobStatCounter(StateName state, int amount) {
+        storageProvider.publishJobStatCounter(state, amount);
     }
 
     @Override
@@ -214,21 +150,7 @@ public class ThreadSafeStorageProvider implements StorageProvider {
     }
 
     @Override
-    public void close() {
+    public void close() throws Exception {
         storageProvider.close();
-    }
-
-    @Override
-    public void validatePollInterval(Duration pollInterval) {
-        storageProvider.validatePollInterval(pollInterval);
-    }
-
-    @Override
-    public void validateRecurringJobInterval(Duration durationBetweenRecurringJobInstances) {
-        storageProvider.validateRecurringJobInterval(durationBetweenRecurringJobInstances);
-    }
-
-    public StorageProvider getStorageProvider() {
-        return storageProvider;
     }
 }

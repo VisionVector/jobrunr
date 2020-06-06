@@ -1,30 +1,25 @@
 package org.jobrunr.utils.resilience;
 
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.Semaphore;
 
 public class Lock implements AutoCloseable {
 
-    private final ReentrantLock reentrantLock;
+    private final Semaphore semaphore;
 
     public Lock() {
-        this.reentrantLock = new ReentrantLock();
+        this.semaphore = new Semaphore(1);
     }
 
     public Lock lock() {
-        reentrantLock.lock();
+        semaphore.acquireUninterruptibly();
         return this;
     }
 
-    public boolean isLocked() {
-        return this.reentrantLock.isLocked();
-    }
-
-    @Override
     public void close() {
         unlock();
     }
 
     public void unlock() {
-        reentrantLock.unlock();
+        semaphore.release();
     }
 }
