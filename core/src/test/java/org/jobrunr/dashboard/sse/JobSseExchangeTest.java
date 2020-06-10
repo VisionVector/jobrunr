@@ -2,7 +2,7 @@ package org.jobrunr.dashboard.sse;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
-import org.jobrunr.jobs.JobId;
+import org.jobrunr.scheduling.JobId;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,20 +43,20 @@ class JobSseExchangeTest {
 
     @Test
     void sseConnectionSubscribesForJobStates() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
+        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, new JacksonJsonMapper(), storageProvider);
         verify(storageProvider).addJobStorageOnChangeListener(jobSseExchange);
     }
 
     @Test
     void sseConnectionParsesJobIdCorrectly() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
+        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, new JacksonJsonMapper(), storageProvider);
 
         assertThat(jobSseExchange.getJobId()).isEqualTo(new JobId(jobId));
     }
 
     @Test
     void sseConnectionIsClosedIfJobStateIsSucceeded() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
+        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, new JacksonJsonMapper(), storageProvider);
 
         jobSseExchange.onChange(aSucceededJob().build());
 
@@ -65,7 +65,7 @@ class JobSseExchangeTest {
 
     @Test
     void sseConnectionIsClosedIfJobStateIsDeleted() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
+        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, new JacksonJsonMapper(), storageProvider);
 
         jobSseExchange.onChange(aDeletedJob().build());
 
@@ -74,18 +74,9 @@ class JobSseExchangeTest {
 
     @Test
     void sseConnectionIsClosedIfJobStateIsFailed() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
+        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, new JacksonJsonMapper(), storageProvider);
 
         jobSseExchange.onChange(aFailedJob().build());
-
-        verify(storageProvider).removeJobStorageOnChangeListener(jobSseExchange);
-    }
-
-    @Test
-    void closeRemovesSseExchangeFromStorageProviderListeners() throws IOException {
-        JobSseExchange jobSseExchange = new JobSseExchange(httpExchange, storageProvider, new JacksonJsonMapper());
-
-        jobSseExchange.close();
 
         verify(storageProvider).removeJobStorageOnChangeListener(jobSseExchange);
     }

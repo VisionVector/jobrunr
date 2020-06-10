@@ -14,7 +14,7 @@ class MariaDbStorageProviderTest extends AbstractMariaDbStorageProviderTest {
         if (dataSource == null) {
             try {
                 dataSource = new MariaDbPoolDataSource();
-                dataSource.setUrl(sqlContainer.getJdbcUrl() + "?rewriteBatchedStatements=true&pool=true");
+                dataSource.setUrl(sqlContainer.getJdbcUrl() + "?rewriteBatchedStatements=true");
                 dataSource.setUser(sqlContainer.getUsername());
                 dataSource.setPassword(sqlContainer.getPassword());
             } catch (SQLException e) {
