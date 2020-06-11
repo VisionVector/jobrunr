@@ -3,19 +3,15 @@ package org.jobrunr.jobs.context;
 import org.jobrunr.jobs.Job;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
 
 public class JobDashboardLogger {
 
-    public enum Level {
-        INFO, WARN, ERROR
-    }
-
-    public static final String JOBRUNR_LOG_KEY = "jobRunrDashboardLog";
+    public static final String JOB_RUNR_LOG_KEY = "jobRunrDashboardLog";
 
     private final JobDashboardLogLines logLines;
 
@@ -24,21 +20,23 @@ public class JobDashboardLogger {
     }
 
     public void info(String infoMessage) {
-        logLines.add(new JobDashboardLogLine(Level.INFO, infoMessage));
+        logLines.add(new JobDashboardLogLine(JobDashboardLogLine.Level.INFO, infoMessage));
     }
 
-    public void warn(String warnMessage) {
-        logLines.add(new JobDashboardLogLine(Level.WARN, warnMessage));
+    public void warn(String infoMessage) {
+        logLines.add(new JobDashboardLogLine(JobDashboardLogLine.Level.WARN, infoMessage));
     }
 
-    public void error(String errorMessage) {
-        logLines.add(new JobDashboardLogLine(Level.ERROR, errorMessage));
+    public void error(String infoMessage) {
+        logLines.add(new JobDashboardLogLine(JobDashboardLogLine.Level.ERROR, infoMessage));
     }
 
     private JobDashboardLogLines initLogLines(Job job) {
         Map<String, Object> jobMetadata = job.getMetadata();
         String logKey = logKey(job.getJobStates().size());
-        jobMetadata.putIfAbsent(logKey, new JobDashboardLogLines());
+        if (!jobMetadata.containsKey(logKey)) {
+            jobMetadata.put(logKey, new JobDashboardLogLines());
+        }
         return cast(jobMetadata.get(logKey));
     }
 
@@ -49,50 +47,42 @@ public class JobDashboardLogger {
      * @return a log key for the metadata matching the current job state.
      */
     private static String logKey(int jobStateNbr) {
-        return JOBRUNR_LOG_KEY + "-" + jobStateNbr;
+        return JOB_RUNR_LOG_KEY + "-" + jobStateNbr;
     }
 
-    public static class JobDashboardLogLines implements JobContext.Metadata {
-
-        /* Must be data structure that can be serialized to json and that allows iteration while being updated */
-        private ConcurrentLinkedQueue<JobDashboardLogLine> logLines;
+    private static class JobDashboardLogLines implements JobContext.Metadata {
+        /* Must be ArrayList for JSON serialization */
+        private final ArrayList<JobDashboardLogLine> logLines;
 
         public JobDashboardLogLines() {
-            this.logLines = new ConcurrentLinkedQueue<>();
-        }
-
-        public JobDashboardLogLines(ConcurrentLinkedQueue<JobDashboardLogLine> logLines) {
-            this.logLines = logLines;
+            this.logLines = new ArrayList<>();
         }
 
         public void add(JobDashboardLogLine line) {
             logLines.add(line);
         }
 
-        public Queue<JobDashboardLogLine> getLogLines() {
+        public List<JobDashboardLogLine> getLogLines() {
             return logLines;
         }
     }
 
-    public static class JobDashboardLogLine {
+    private static class JobDashboardLogLine {
+        private enum Level {
+            INFO, WARN, ERROR
+        }
 
         private Level level;
         private Instant logInstant;
         private String logMessage;
 
-        protected JobDashboardLogLine() {
+        private JobDashboardLogLine() {
             // for json deserialization
         }
 
         public JobDashboardLogLine(Level level, String logMessage) {
             this.level = level;
             this.logInstant = Instant.now();
-            this.logMessage = logMessage;
-        }
-
-        public JobDashboardLogLine(Level level, Instant logInstant, String logMessage) {
-            this.level = level;
-            this.logInstant = logInstant;
             this.logMessage = logMessage;
         }
 
