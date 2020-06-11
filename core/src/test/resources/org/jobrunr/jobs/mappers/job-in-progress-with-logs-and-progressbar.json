@@ -1,0 +1,55 @@
+{
+  "id": null,
+  "jobHistory": [
+    {
+      "@class": "org.jobrunr.jobs.states.EnqueuedState",
+      "state": "ENQUEUED",
+      "createdAt": "${json-unit.ignore}"
+    },
+    {
+      "@class": "org.jobrunr.jobs.states.ProcessingState",
+      "serverId": "${json-unit.ignore}",
+      "updatedAt": "${json-unit.ignore}",
+      "state": "PROCESSING",
+      "createdAt": "${json-unit.ignore}"
+    }
+  ],
+  "metadata": {
+    "@class": "java.util.concurrent.ConcurrentHashMap",
+    "jobRunrDashboardLog-2": {
+      "@class": "org.jobrunr.jobs.context.JobDashboardLogger$JobDashboardLogLines",
+      "logLines": [
+        {
+          "level": "INFO",
+          "logInstant": "${json-unit.ignore}",
+          "logMessage": "test 1"
+        },
+        {
+          "level": "WARN",
+          "logInstant": "${json-unit.ignore}",
+          "logMessage": "test 2"
+        }
+      ]
+    },
+    "jobRunrDashboardProgressBar-2": {
+      "@class": "org.jobrunr.jobs.context.JobDashboardProgressBar$JobDashboardProgress",
+      "totalAmount": 10,
+      "currentValue": 4,
+      "progress": 40
+    }
+  },
+  "version": 0,
+  "jobSignature": "System.out.println(String)",
+  "jobName": "an enqueued job",
+  "jobDetails": {
+    "className": "java.lang.System",
+    "staticFieldName": "out",
+    "methodName": "println",
+    "jobParameters": [
+      {
+        "className": "java.lang.String",
+        "object": "a test"
+      }
+    ]
+  }
+}
