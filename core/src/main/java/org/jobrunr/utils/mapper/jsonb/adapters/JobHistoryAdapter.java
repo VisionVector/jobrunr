@@ -1,19 +1,19 @@
 package org.jobrunr.utils.mapper.jsonb.adapters;
 
-import jakarta.json.Json;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonArrayBuilder;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonValue;
-import jakarta.json.bind.adapter.JsonbAdapter;
 import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.utils.mapper.jsonb.JobRunrJsonb;
+import org.jobrunr.utils.reflection.ReflectionUtils;
 
+import javax.json.Json;
+import javax.json.JsonArray;
+import javax.json.JsonArrayBuilder;
+import javax.json.JsonObject;
+import javax.json.JsonValue;
+import javax.json.bind.adapter.JsonbAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.jobrunr.utils.mapper.jsonb.NullSafeJsonBuilder.nullSafeJsonObjectBuilder;
-import static org.jobrunr.utils.reflection.ReflectionUtils.toClass;
 
 public class JobHistoryAdapter implements JsonbAdapter<List<JobState>, JsonArray> {
 
@@ -36,12 +36,12 @@ public class JobHistoryAdapter implements JsonbAdapter<List<JobState>, JsonArray
     }
 
     @Override
-    public List<JobState> adaptFromJson(JsonArray jsonArray) {
+    public List<JobState> adaptFromJson(JsonArray jsonArray) throws Exception {
         List<JobState> result = new ArrayList<>();
         for (JsonValue jsonValue : jsonArray) {
             final JsonObject jsonObject = jsonValue.asJsonObject();
             String className = jsonObject.getString("@class");
-            result.add(jsonb.fromJsonValue(jsonObject, toClass(className)));
+            result.add(jsonb.fromJsonValue(jsonObject, ReflectionUtils.toClass(className)));
         }
         return result;
     }

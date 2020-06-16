@@ -1,25 +1,25 @@
 package org.jobrunr.utils.mapper.jsonb.adapters;
 
-import jakarta.json.Json;
-import jakarta.json.JsonNumber;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonObjectBuilder;
-import jakarta.json.JsonString;
-import jakarta.json.JsonValue;
-import jakarta.json.bind.adapter.JsonbAdapter;
 import org.jobrunr.utils.mapper.jsonb.JobRunrJsonb;
+import org.jobrunr.utils.reflection.ReflectionUtils;
 
+import javax.json.Json;
+import javax.json.JsonNumber;
+import javax.json.JsonObject;
+import javax.json.JsonObjectBuilder;
+import javax.json.JsonString;
+import javax.json.JsonValue;
+import javax.json.bind.adapter.JsonbAdapter;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static jakarta.json.JsonValue.ValueType.ARRAY;
-import static jakarta.json.JsonValue.ValueType.FALSE;
-import static jakarta.json.JsonValue.ValueType.NUMBER;
-import static jakarta.json.JsonValue.ValueType.OBJECT;
-import static jakarta.json.JsonValue.ValueType.STRING;
-import static jakarta.json.JsonValue.ValueType.TRUE;
+import static javax.json.JsonValue.ValueType.ARRAY;
+import static javax.json.JsonValue.ValueType.FALSE;
+import static javax.json.JsonValue.ValueType.NUMBER;
+import static javax.json.JsonValue.ValueType.OBJECT;
+import static javax.json.JsonValue.ValueType.STRING;
+import static javax.json.JsonValue.ValueType.TRUE;
 import static org.jobrunr.utils.mapper.jsonb.NullSafeJsonBuilder.nullSafeJsonObjectBuilder;
-import static org.jobrunr.utils.reflection.ReflectionUtils.toClass;
 
 public class JobMetadataAdapter implements JsonbAdapter<Map<String, Object>, JsonObject> {
 
@@ -30,13 +30,12 @@ public class JobMetadataAdapter implements JsonbAdapter<Map<String, Object>, Jso
     }
 
     @Override
-    public JsonObject adaptToJson(Map<String, Object> map) {
+    public JsonObject adaptToJson(Map<String, Object> map) throws Exception {
         final JsonObjectBuilder metadataJsonObjectBuilder = Json.createObjectBuilder()
                 .add("@class", "java.util.concurrent.ConcurrentHashMap");
 
-        for (Map.Entry<String, Object> entry : map.entrySet()) {
-            String key = entry.getKey();
-            Object object = entry.getValue();
+        for (String key : map.keySet()) {
+            Object object = map.get(key);
             final JsonValue jsonValue = this.jsonb.fromJsonToJsonValue(object);
             if (OBJECT.equals(jsonValue.getValueType())) {
                 final JsonObjectBuilder childObjectBuilder = nullSafeJsonObjectBuilder((JsonObject) jsonValue)
@@ -52,16 +51,15 @@ public class JobMetadataAdapter implements JsonbAdapter<Map<String, Object>, Jso
     }
 
     @Override
-    public ConcurrentHashMap<String, Object> adaptFromJson(JsonObject jsonMetadataObject) {
+    public ConcurrentHashMap<String, Object> adaptFromJson(JsonObject jsonMetadataObject) throws Exception {
         final ConcurrentHashMap<String, Object> result = new ConcurrentHashMap<>();
-        for (Map.Entry<String, JsonValue> entry : jsonMetadataObject.entrySet()) {
-            String key = entry.getKey();
+        for (String key : jsonMetadataObject.keySet()) {
             if ("@class".equals(key)) continue;
 
-            final JsonValue jsonValue = entry.getValue();
+            final JsonValue jsonValue = jsonMetadataObject.get(key);
             if (OBJECT.equals(jsonValue.getValueType())) {
                 final JsonObject jsonObject = jsonValue.asJsonObject();
-                final Object o = jsonb.fromJsonValue(jsonObject, toClass(jsonObject.getString("@class")));
+                final Object o = jsonb.fromJsonValue(jsonObject, ReflectionUtils.toClass(jsonObject.getString("@class")));
                 result.put(key, o);
             } else if (STRING.equals(jsonValue.getValueType())) {
                 result.put(key, ((JsonString) jsonValue).getString());

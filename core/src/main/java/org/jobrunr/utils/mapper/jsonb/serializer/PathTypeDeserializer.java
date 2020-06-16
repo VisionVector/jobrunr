@@ -1,9 +1,8 @@
 package org.jobrunr.utils.mapper.jsonb.serializer;
 
-import jakarta.json.bind.serializer.DeserializationContext;
-import jakarta.json.bind.serializer.JsonbDeserializer;
-import jakarta.json.stream.JsonParser;
-
+import javax.json.bind.serializer.DeserializationContext;
+import javax.json.bind.serializer.JsonbDeserializer;
+import javax.json.stream.JsonParser;
 import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.nio.file.Paths;

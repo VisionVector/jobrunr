@@ -1,29 +1,18 @@
 package org.jobrunr.utils.mapper.jsonb.adapters;
 
-import jakarta.json.Json;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonArrayBuilder;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonValue;
-import jakarta.json.bind.adapter.JsonbAdapter;
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.JobParameter;
-import org.jobrunr.jobs.context.JobContext;
-import org.jobrunr.jobs.exceptions.JobParameterNotDeserializableException;
-import org.jobrunr.utils.mapper.JobParameterJsonMapperException;
 import org.jobrunr.utils.mapper.jsonb.JobRunrJsonb;
 
+import javax.json.Json;
+import javax.json.JsonArray;
+import javax.json.JsonArrayBuilder;
+import javax.json.JsonObject;
+import javax.json.JsonValue;
+import javax.json.bind.adapter.JsonbAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_ACTUAL_CLASS_NAME;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_CACHEABLE;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_CLASS_NAME;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_JOB_PARAMETERS;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_JOB_PARAMETER_OBJECT;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_METHOD_NAME;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.Json.FIELD_STATIC_FIELD_NAME;
-import static org.jobrunr.utils.mapper.JsonMapperUtils.getActualClassName;
 import static org.jobrunr.utils.mapper.jsonb.NullSafeJsonBuilder.nullSafeJsonObjectBuilder;
 import static org.jobrunr.utils.reflection.ReflectionUtils.toClass;
 
@@ -35,59 +24,40 @@ public class JobDetailsAdapter implements JsonbAdapter<JobDetails, JsonObject> {
     }
 
     @Override
-    public JsonObject adaptToJson(JobDetails jobDetails) {
+    public JsonObject adaptToJson(JobDetails jobDetails) throws Exception {
         final JsonArrayBuilder parametersJsonArray = Json.createArrayBuilder();
-        try {
-            for (JobParameter jobState : jobDetails.getJobParameters()) {
-                final JsonObject object = nullSafeJsonObjectBuilder(jsonb, jobState).build();
-                parametersJsonArray.add(object);
-            }
-        } catch (Exception e) {
-            throw new JobParameterJsonMapperException("The job parameters are not serializable.", e);
+        for (JobParameter jobState : jobDetails.getJobParameters()) {
+            final JsonObject object = nullSafeJsonObjectBuilder(jsonb, jobState).build();
+            parametersJsonArray.add(object);
         }
 
         return nullSafeJsonObjectBuilder()
-                .add(FIELD_CACHEABLE, jobDetails.getCacheable())
-                .add(FIELD_CLASS_NAME, jobDetails.getClassName())
-                .add(FIELD_STATIC_FIELD_NAME, jobDetails.getStaticFieldName())
-                .add(FIELD_METHOD_NAME, jobDetails.getMethodName())
-                .add(FIELD_JOB_PARAMETERS, parametersJsonArray.build())
+                .add("className", jobDetails.getClassName())
+                .add("staticFieldName", jobDetails.getStaticFieldName().orElse(null))
+                .add("methodName", jobDetails.getMethodName())
+                .add("jobParameters", parametersJsonArray.build())
                 .build();
     }
 
     @Override
-    public JobDetails adaptFromJson(JsonObject jsonObject) {
-        final JobDetails jobDetails = new JobDetails(
-                jsonObject.getString(FIELD_CLASS_NAME),
-                jsonObject.containsKey(FIELD_STATIC_FIELD_NAME)
-                        ? (jsonObject.isNull(FIELD_STATIC_FIELD_NAME) ? null : jsonObject.getString(FIELD_STATIC_FIELD_NAME))
-                        : null,
-                jsonObject.getString(FIELD_METHOD_NAME),
-                getJobDetailsParameters(jsonObject.getJsonArray(FIELD_JOB_PARAMETERS))
+    public JobDetails adaptFromJson(JsonObject jsonObject) throws Exception {
+        return new JobDetails(
+                jsonObject.getString("className"),
+                jsonObject.isNull("staticFieldName") ? null : jsonObject.getString("staticFieldName"),
+                jsonObject.getString("methodName"),
+                getJobDetailsParameters(jsonObject.getJsonArray("jobParameters"))
         );
-        jobDetails.setCacheable(jsonObject.getBoolean(FIELD_CACHEABLE));
-        return jobDetails;
     }
 
     private List<JobParameter> getJobDetailsParameters(JsonArray jobParameters) {
         List<JobParameter> result = new ArrayList<>();
         for (JsonValue jsonValue : jobParameters) {
-            final JsonObject jsonObject = jsonValue.asJsonObject();
-            String methodClassName = jsonObject.getString(FIELD_CLASS_NAME);
-            String actualClassName = jsonObject.getString(FIELD_ACTUAL_CLASS_NAME, null);
-            try {
-                Class<Object> objectClass = toClass(getActualClassName(methodClassName, actualClassName));
-                if (JobContext.class.equals(objectClass)) {
-                    result.add(new JobParameter(methodClassName, JobContext.Null));
-                } else if (jsonObject.containsKey(FIELD_JOB_PARAMETER_OBJECT)) {
-                    Object object = jsonb.fromJsonValue(jsonObject.get("object"), objectClass);
-                    result.add(new JobParameter(methodClassName, object));
-                } else {
-                    result.add(new JobParameter(methodClassName, null));
-                }
-            } catch (Exception e) {
-                result.add(new JobParameter(methodClassName, actualClassName, jsonObject.get("object"), new JobParameterNotDeserializableException(methodClassName, e)));
+            JobParameter jobParameter = jsonb.fromJsonValue(jsonValue.asJsonObject(), JobParameter.class);
+            if (jobParameter.getObject() != null && !jobParameter.getClassName().equals(jobParameter.getObject().getClass().getName())) {
+                Object object = jsonb.fromJsonValue(jsonValue.asJsonObject().get("object"), toClass(jobParameter.getClassName()));
+                jobParameter = new JobParameter(jobParameter.getClassName(), object);
             }
+            result.add(jobParameter);
         }
         return result;
     }

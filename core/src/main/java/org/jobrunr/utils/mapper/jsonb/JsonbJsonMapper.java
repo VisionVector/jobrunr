@@ -1,43 +1,34 @@
 package org.jobrunr.utils.mapper.jsonb;
 
-import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
-import jakarta.json.bind.JsonbConfig;
-import jakarta.json.bind.JsonbException;
-import org.jobrunr.utils.mapper.JobParameterJsonMapperException;
 import org.jobrunr.utils.mapper.JsonMapper;
-import org.jobrunr.utils.mapper.jsonb.serializer.DurationTypeDeserializer;
-import org.jobrunr.utils.mapper.jsonb.serializer.DurationTypeSerializer;
 
+import javax.json.bind.Jsonb;
+import javax.json.bind.JsonbBuilder;
+import javax.json.bind.JsonbConfig;
 import java.io.OutputStream;
+import java.io.Writer;
 
 public class JsonbJsonMapper implements JsonMapper {
 
     private final Jsonb jsonb;
 
     public JsonbJsonMapper() {
-        this(new JsonbConfig());
-    }
-
-    public JsonbJsonMapper(JsonbConfig jsonbConfig) {
-        this.jsonb = JsonbBuilder.create(initJsonbConfig(jsonbConfig));
-    }
-
-    protected JsonbConfig initJsonbConfig(JsonbConfig jsonbConfig) {
-        return jsonbConfig
-                .withSerializers(new DurationTypeSerializer())
-                .withDeserializers(new DurationTypeDeserializer())
+        jsonb = JsonbBuilder.create(new JsonbConfig()
+                .withNullValues(true)
                 .withPropertyVisibilityStrategy(new FieldAccessStrategy())
-                .withAdapters(new JobAdapter(), new RecurringJobAdapter());
+                .withAdapters(new JobAdapter(), new RecurringJobAdapter())
+        );
+
     }
 
     @Override
     public String serialize(Object object) {
-        try {
-            return jsonb.toJson(object);
-        } catch (JsonbException e) {
-            throw new JobParameterJsonMapperException("The job parameters are not serializable.", e);
-        }
+        return jsonb.toJson(object);
+    }
+
+    @Override
+    public void serialize(Writer writer, Object object) {
+        jsonb.toJson(object, writer);
     }
 
     @Override

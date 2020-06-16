@@ -1,8 +1,8 @@
 package org.jobrunr.utils.mapper.jsonb;
 
-import jakarta.json.JsonValue;
-import jakarta.json.bind.Jsonb;
-
+import javax.json.JsonValue;
+import javax.json.bind.Jsonb;
+import javax.json.bind.JsonbException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
@@ -23,62 +23,62 @@ public class JobRunrJsonb implements Jsonb {
     }
 
     @Override
-    public <T> T fromJson(String s, Class<T> aClass) {
+    public <T> T fromJson(String s, Class<T> aClass) throws JsonbException {
         return delegate.fromJson(s, aClass);
     }
 
     @Override
-    public <T> T fromJson(String s, Type type) {
+    public <T> T fromJson(String s, Type type) throws JsonbException {
         return delegate.fromJson(s, type);
     }
 
     @Override
-    public <T> T fromJson(Reader reader, Class<T> aClass) {
+    public <T> T fromJson(Reader reader, Class<T> aClass) throws JsonbException {
         return delegate.fromJson(reader, aClass);
     }
 
     @Override
-    public <T> T fromJson(Reader reader, Type type) {
+    public <T> T fromJson(Reader reader, Type type) throws JsonbException {
         return delegate.fromJson(reader, type);
     }
 
     @Override
-    public <T> T fromJson(InputStream inputStream, Class<T> aClass) {
+    public <T> T fromJson(InputStream inputStream, Class<T> aClass) throws JsonbException {
         return delegate.fromJson(inputStream, aClass);
     }
 
     @Override
-    public <T> T fromJson(InputStream inputStream, Type type) {
+    public <T> T fromJson(InputStream inputStream, Type type) throws JsonbException {
         return delegate.fromJson(inputStream, type);
     }
 
     @Override
-    public String toJson(Object o) {
+    public String toJson(Object o) throws JsonbException {
         return delegate.toJson(o);
     }
 
     @Override
-    public String toJson(Object o, Type type) {
+    public String toJson(Object o, Type type) throws JsonbException {
         return delegate.toJson(o, type);
     }
 
     @Override
-    public void toJson(Object o, Writer writer) {
+    public void toJson(Object o, Writer writer) throws JsonbException {
         delegate.toJson(o, writer);
     }
 
     @Override
-    public void toJson(Object o, Type type, Writer writer) {
+    public void toJson(Object o, Type type, Writer writer) throws JsonbException {
         delegate.toJson(o, type, writer);
     }
 
     @Override
-    public void toJson(Object o, OutputStream outputStream) {
+    public void toJson(Object o, OutputStream outputStream) throws JsonbException {
         delegate.toJson(o, outputStream);
     }
 
     @Override
-    public void toJson(Object o, Type type, OutputStream outputStream) {
+    public void toJson(Object o, Type type, OutputStream outputStream) throws JsonbException {
         delegate.toJson(o, type, outputStream);
     }
 
