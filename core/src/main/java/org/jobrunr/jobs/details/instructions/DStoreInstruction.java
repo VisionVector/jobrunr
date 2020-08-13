@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class DStoreInstruction extends StoreVariableInstruction {
 
-    public DStoreInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public DStoreInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
