@@ -1,15 +1,13 @@
 package org.jobrunr.server.threadpool;
 
-import java.time.Duration;
 import java.util.concurrent.Executor;
 
 public interface JobRunrExecutor extends Executor {
 
-    int getWorkerCount();
+    Integer getPriority();
 
     void start();
 
-    void stop(Duration awaitTimeout);
+    void stop();
 
-    boolean isStopping();
 }
