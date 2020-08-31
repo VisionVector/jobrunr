@@ -1,181 +1,146 @@
 package org.jobrunr.architecture;
 
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
-import com.tngtech.archunit.core.importer.Location;
-import com.tngtech.archunit.junit.AnalyzeClasses;
-import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import org.jobrunr.JobRunrException;
-import org.jobrunr.architecture.PackageDependenciesTest.DoNotIncludeTestFixtures;
-import org.jobrunr.jobs.AbstractJob;
-import org.jobrunr.scheduling.Schedule;
-import org.jobrunr.scheduling.carbonaware.CarbonAwareScheduleMargin;
-import org.jobrunr.scheduling.exceptions.JobNotFoundException;
-import org.jobrunr.server.BackgroundJobServer;
-import org.jobrunr.server.BackgroundJobServerConfiguration;
-import org.jobrunr.server.Java11OrHigherInternalDesktopUtil;
-import org.jobrunr.server.dashboard.DashboardNotification;
-import org.jobrunr.utils.annotations.LockingJob;
 import org.jobrunr.utils.reflection.autobox.InstantForOracleTypeAutoboxer;
-import org.slf4j.Logger;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import static com.tngtech.archunit.base.DescribedPredicate.not;
-import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableFrom;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
-import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.annotatedWith;
-import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith;
-import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
-import static com.tngtech.archunit.lang.conditions.ArchPredicates.are;
+import static com.tngtech.archunit.core.importer.ImportOption.Predefined.DO_NOT_INCLUDE_TESTS;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-@AnalyzeClasses(packages = "org.jobrunr", importOptions = {DoNotIncludeTests.class, DoNotIncludeTestFixtures.class})
 class PackageDependenciesTest {
 
-    static class DoNotIncludeTestFixtures implements ImportOption {
-        @Override
-        public boolean includes(Location location) {
-            return !location.toString().contains("test-fixtures");
-        }
+    private static final ImportOption DO_NOT_INCLUDE_TEST_FIXTURES = location -> !location.toString().contains("test-fixtures");
+
+    private JavaClasses classes;
+
+    @BeforeEach
+    void setUpJavaClasses() {
+        classes = new ClassFileImporter()
+                .withImportOption(DO_NOT_INCLUDE_TESTS)
+                .withImportOption(DO_NOT_INCLUDE_TEST_FIXTURES)
+                .importPackages("org.jobrunr");
     }
 
-    @ArchTest
-    ArchRule jobRunrJobLockingTest = methods()
-            .that().areDeclaredIn(AbstractJob.class).and().haveName("lock")
-            .should().onlyBeCalled().byMethodsThat(annotatedWith(LockingJob.class));
+    @Test
+    void jobRunrConfigurationDependenciesTest() {
+        ArchRule configurationClasses = classes()
+                .that().resideInAPackage("org.jobrunr.configuration..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "java..");
 
-    @ArchTest
-    ArchRule jobRunrDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.configuration..").and().haveSimpleName("JobRunr")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "java..");
+        configurationClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrConfigurationDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.configuration..").and().haveSimpleName("JobRunrConfiguration")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "java..");
+    @Test
+    void jobRunrDashboardClassesDependenciesTest() {
+        ArchRule dashboardClasses = classes()
+                .that().resideInAPackage("org.jobrunr.dashboard..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.sun..", "org.slf4j..", "java..");
+        dashboardClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrDashboardClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.dashboard..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.sun..", "org.slf4j..", "java..");
+    @Test
+    void jobRunrJobsClassesDependenciesTest() {
+        ArchRule jobClassesExceptJobDetails = classes()
+                .that().resideInAPackage("org.jobrunr.jobs..").and().resideOutsideOfPackage("org.jobrunr.jobs.details..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        jobClassesExceptJobDetails.check(classes);
 
-    @ArchTest
-    ArchRule jobDashboardClassesShouldNotDependOnServerClasses = noClasses()
-            .that().resideInAPackage("org.jobrunr.dashboard..")
-            .should().onlyDependOnClassesThat(
-                    resideInAnyPackage("org.jobrunr.server..")
-                            .or(are(assignableFrom(DashboardNotification.class)))
-            );
+        ArchRule jobDetailsClasses = classes()
+                .that().resideInAPackage("org.jobrunr.jobs.details..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.objectweb.asm..", "org.slf4j..", "java..");
+        jobDetailsClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrJobsClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.jobs..")
-            .and().resideOutsideOfPackage("org.jobrunr.jobs.details..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..")
-            .orShould().beAnonymousClasses(); // needed to make switch case work.
+    @Test
+    void jobRunrSchedulingClassesDependenciesTest() {
+        ArchRule jobSchedulingClasses = classes()
+                .that().resideInAPackage("org.jobrunr.scheduling..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        jobSchedulingClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrJobsDetailsClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.jobs.details..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.objectweb.asm..", "org.slf4j..", "java..");
+        ArchRule jobSchedulingClassesShouldNotDependOnServerClasses = noClasses()
+                .that().resideInAPackage("org.jobrunr.scheduling..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.jobrunr.server..");
+        jobSchedulingClassesShouldNotDependOnServerClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrSchedulingClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.scheduling..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+    @Test
+    void jobRunrServerClassesDependenciesTest() {
+        ArchRule jobServerClassesWithoutJmx = classes()
+                .that().resideInAPackage("org.jobrunr.server..").and().resideOutsideOfPackage("org.jobrunr.server.jmx..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        jobServerClassesWithoutJmx.check(classes);
 
-    @ArchTest
-    ArchRule jobSchedulingClassesShouldNotDependOnServerClasses = noClasses()
-            .that().resideInAPackage("org.jobrunr.scheduling..")
-            .should().dependOnClassesThat().resideInAnyPackage("org.jobrunr.server..");
+        ArchRule jobServerJmxClasses = classes()
+                .that().resideInAPackage("org.jobrunr.server.jmx..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "java..", "javax.management..");
+        jobServerJmxClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrServerClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.server..")
-            .and().resideOutsideOfPackage("org.jobrunr.server.jmx..")
-            .and().resideOutsideOfPackage("org.jobrunr.server.metrics..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        ArchRule jobServerClassesShouldNotDependOnSchedulingClasses = noClasses()
+                .that().resideInAPackage("org.jobrunr.server..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.jobrunr.scheduling..");
+        jobServerClassesShouldNotDependOnSchedulingClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrServerClassesShouldNotDependOnJavaAwtDependenciesTest = noClasses()
-            .that().resideInAPackage("org.jobrunr.server..")
-            .and().doNotHaveFullyQualifiedName(Java11OrHigherInternalDesktopUtil.class.getName())
-            .should().dependOnClassesThat().resideInAPackage("java.awt..");
+    @Test
+    void jobRunrStorageClassesDependenciesTest() {
+        ArchRule jobStorageClasses = classes()
+                .that().resideInAPackage("org.jobrunr.storage")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "org.jobrunr.server.jmx..", "org.slf4j..", "java..");
+        jobStorageClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrServerJmxClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.server.jmx..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "java..", "javax.management..");
+        ArchRule mongoClasses = classes()
+                .that().resideInAPackage("org.jobrunr.storage.nosql.mongo")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "com.mongodb..", "org.bson..", "org.slf4j..", "java..");
+        mongoClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobServerClassesShouldNotDependOnSchedulingClasses = noClasses()
-            .that().resideInAPackage("org.jobrunr.server..")
-            .should().dependOnClassesThat(
-                    resideInAnyPackage("org.jobrunr.scheduling..")
-                            .and(not(assignableTo(JobNotFoundException.class)))
-                            .and(not(assignableTo(Schedule.class)))
-                            .and(not(assignableTo(CarbonAwareScheduleMargin.class))));
+        ArchRule jedisClasses = classes()
+                .that().resideInAPackage("org.jobrunr.storage.nosql.redis")
+                .and().haveSimpleNameStartingWith("Jedis")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "redis.clients..", "org.slf4j..", "java..");
+        jedisClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobServerClassesShouldNotDependOnDashboardClasses = noClasses()
-            .that().resideInAPackage("org.jobrunr.server..")
-            .should().dependOnClassesThat().resideInAnyPackage("org.jobrunr.dashboard..");
+        ArchRule lettuceClasses = classes()
+                .that().resideInAPackage("org.jobrunr.storage.nosql.redis")
+                .and().haveSimpleNameStartingWith("Lettuce")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "io.lettuce..", "org.apache.commons.pool2..", "org.slf4j..", "java..");
+        lettuceClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrStorageClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.storage")
-            .should().onlyDependOnClassesThat(
-                    resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "org.jobrunr.server.jmx..", "org.slf4j..", "java..")
-                            .or(assignableFrom(BackgroundJobServer.class))
-                            .or(assignableFrom(BackgroundJobServerConfiguration.class)));
+        ArchRule sqlClasses = classes()
+                .that().resideInAnyPackage("org.jobrunr.storage.sql..")
+                .and().resideOutsideOfPackage("org.jobrunr.storage.sql.common..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "javax.sql..", "org.slf4j..", "java..");
+        sqlClasses.check(classes);
+    }
 
+    @Test
+    void jobRunrUtilsClassesDependenciesTest() {
+        ArchRule jobUtilsClasses = classes()
+                .that().resideInAPackage("org.jobrunr.utils..")
+                .and().resideOutsideOfPackage("org.jobrunr.utils.mapper..")
+                .and().doNotHaveFullyQualifiedName(InstantForOracleTypeAutoboxer.class.getName())
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        jobUtilsClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrStorageMongoClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.storage.nosql.mongo..")
-            .should().onlyDependOnClassesThat(
-                    resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "com.mongodb..", "org.bson..", "org.slf4j..", "java..", "")
-                            .or(are(equivalentTo(JobRunrException.class)))
-                            .or(assignableFrom(BackgroundJobServer.class))
-            ); // see https://github.com/TNG/ArchUnit/issues/519
+        ArchRule jobUtilGsonMapperClasses = classes()
+                .that().resideInAPackage("org.jobrunr.utils.mapper.gson..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.google.gson..", "java..");
+        //jobUtilGsonMapperClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrStorageSqlClassesDependenciesTest = classes()
-            .that().resideInAnyPackage("org.jobrunr.storage.sql..")
-            .and().resideOutsideOfPackage("org.jobrunr.storage.sql.common..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr.jobs..", "org.jobrunr.storage..", "org.jobrunr.utils..", "javax.sql..", "org.slf4j..", "java..");
+        ArchRule jobUtilJacksonMapperClasses = classes()
+                .that().resideInAPackage("org.jobrunr.utils.mapper.jackson..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.fasterxml..", "java..");
+        jobUtilJacksonMapperClasses.check(classes);
 
-    @ArchTest
-    ArchRule jobRunrUtilsClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.utils..")
-            .and().resideOutsideOfPackage("org.jobrunr.utils.mapper..")
-            .and().doNotHaveFullyQualifiedName(InstantForOracleTypeAutoboxer.class.getName())
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "org.slf4j..", "java..");
+        ArchRule jobUtilJsonBMapperClasses = classes()
+                .that().resideInAPackage("org.jobrunr.utils.mapper.jsonb..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "javax.json..", "java..");
+        jobUtilJsonBMapperClasses.check(classes);
+    }
 
-    @ArchTest
-    ArchRule jobRunrUtilsGsonMapperClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.utils.mapper.gson..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.google.gson..", "java..", "");
-
-    @ArchTest
-    ArchRule jobRunrUtilsJacksonMapperClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.utils.mapper.jackson..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "com.fasterxml..", "java..");
-
-    @ArchTest
-    ArchRule jobRunrUtilsJsonBMapperClassesDependenciesTest = classes()
-            .that().resideInAPackage("org.jobrunr.utils.mapper.jsonb..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage("org.jobrunr..", "jakarta.json..", "java..");
-
-    @ArchTest
-    ArchRule noCallToSlf4jV2Api = noClasses()
-            .should()
-            .callMethodWhere(target(nameStartingWith("at"))
-                    .and(target(owner(assignableTo(Logger.class)))))
-            .because("Use of SLF4J 2.x fluent logging break Spring Boot 2 logging system");
 }
