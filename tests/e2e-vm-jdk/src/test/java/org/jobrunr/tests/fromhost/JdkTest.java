@@ -1,8 +1,9 @@
 package org.jobrunr.tests.fromhost;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
-import org.testcontainers.images.PullPolicy;
+import org.junit.jupiter.executioncondition.RunTestBetween;
 
 import java.time.Duration;
 
@@ -12,54 +13,85 @@ import static org.assertj.core.api.Assertions.assertThat;
 // we do not want to run this test within the docker container itself as it would otherwise run recursively
 // once inside the docker build, the ENV variable JDK_TEST is set
 // the end result is that only the tests inside org.jobrunr.tests.e2e must run (on the correct JDK)
-//@RunTestBetween(from = "00:00", to = "03:00")
+@RunTestBetween(from = "00:00", to = "03:00")
 @DisabledIfEnvironmentVariable(named = "JDK_TEST", matches = "true")
-class JdkTest {
+public class JdkTest {
 
     @Test
     void jdk8OpenJdk() {
-        assertThat(buildAndTestOnImage("openjdk:8-jdk-slim", "52.0")).contains("BUILD SUCCESS");
+        assertThat(buildAndTestOnImage("adoptopenjdk:8-jdk-hotspot")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk8OpenJ9() {
+        assertThat(buildAndTestOnImage("adoptopenjdk:8-jdk-openj9")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk8Zulu() {
+        assertThat(buildAndTestOnImage("azul/zulu-openjdk:8")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk8GraalVM() {
+        assertThat(buildAndTestOnImage("oracle/graalvm-ce:20.1.0-java8")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk8Ibm() {
+        assertThat(buildAndTestOnImage("ibmcom/ibmjava:8-sdk-alpine")).contains("BUILD SUCCESSFUL");
     }
 
     @Test
     void jdk11OpenJdk() {
-        assertThat(buildAndTestOnImage("openjdk:11-jdk-slim", "55.0")).contains("BUILD SUCCESS");
+        assertThat(buildAndTestOnImage("adoptopenjdk:11-jdk-hotspot")).contains("BUILD SUCCESSFUL");
     }
 
     @Test
-    void jdk17OpenJDK() {
-        assertThat(buildAndTestOnImage("openjdk:17-jdk-slim", "61.0"))
-                .contains("BUILD SUCCESS")
-                .contains("ThreadManager of type 'ScheduledThreadPool' started");
+    void jdk11OpenJ9() {
+        assertThat(buildAndTestOnImage("adoptopenjdk:11-jdk-openj9")).contains("BUILD SUCCESSFUL");
     }
 
     @Test
-    void jdk21EclipseTemurin() {
-        assertThat(buildAndTestOnImage("eclipse-temurin:21", "65.0"))
-                .contains("BUILD SUCCESS")
-                .contains("ThreadManager of type 'VirtualThreadPerTask' started");
+    void jdk11Zulu() {
+        assertThat(buildAndTestOnImage("azul/zulu-openjdk:11")).contains("BUILD SUCCESSFUL");
     }
 
     @Test
-    void jdk21GraalVM() {
-        assertThat(buildAndTestOnImage("ghcr.io/graalvm/graalvm-community:21", "65.0"))
-                .contains("BUILD SUCCESS")
-                .contains("ThreadManager of type 'VirtualThreadPerTask' started");
+    void jdk11GraalVM() {
+        assertThat(buildAndTestOnImage("oracle/graalvm-ce:20.1.0-java11")).contains("BUILD SUCCESSFUL");
     }
 
     @Test
-    void jdk25OpenJDK() {
-        assertThat(buildAndTestOnImage("openjdk:25", "69.0"))
-                .contains("BUILD SUCCESS")
-                .contains("ThreadManager of type 'VirtualThreadPerTask' started");
+    void jdk14OpenJdk() {
+        assertThat(buildAndTestOnImage("adoptopenjdk:14-jdk-hotspot")).contains("BUILD SUCCESSFUL");
     }
 
-    private String buildAndTestOnImage(String dockerfile, String javaClassVersion) {
-        final MavenBuildAndTestContainer buildAndTestContainer = new MavenBuildAndTestContainer(dockerfile);
+    @Test
+    void jdk14OpenJ9() {
+        assertThat(buildAndTestOnImage("adoptopenjdk:14-jdk-openj9")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk14Zulu() {
+        assertThat(buildAndTestOnImage("azul/zulu-openjdk:14")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Test
+    void jdk15OpenJDKEA() {
+        assertThat(buildAndTestOnImage("amd64/openjdk:15-ea-jdk")).contains("BUILD SUCCESSFUL");
+    }
+
+    @Disabled("Not yet working due to gradle")
+    @Test
+    void jdk16OpenJDKEA() {
+        assertThat(buildAndTestOnImage("amd64/openjdk:16-ea-jdk")).contains("BUILD SUCCESSFUL");
+    }
+
+    private String buildAndTestOnImage(String dockerfile) {
+        final BuildAndTestContainer buildAndTestContainer = new BuildAndTestContainer(dockerfile);
         buildAndTestContainer
-                .withImagePullPolicy(PullPolicy.ageBased(Duration.ofDays(14)))
-                .withEnv("JAVA_CLASS_VERSION", javaClassVersion)
-                .withStartupTimeout(Duration.ofMinutes(2))
+                .withStartupTimeout(Duration.ofMinutes(5))
                 .start();
         return buildAndTestContainer.getLogs();
     }
