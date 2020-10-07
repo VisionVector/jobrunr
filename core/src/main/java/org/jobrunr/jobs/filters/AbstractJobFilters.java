@@ -14,21 +14,17 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-import static java.util.concurrent.TimeUnit.NANOSECONDS;
+import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static org.jobrunr.utils.reflection.ReflectionUtils.newInstanceCE;
 
-public abstract class AbstractJobFilters<T extends AbstractJob> {
-    protected final T job;
-    private final List<JobFilter> jobFilters;
+public abstract class AbstractJobFilters {
 
-    protected AbstractJobFilters(T job, JobDefaultFilters jobDefaultFilters) {
+    protected final AbstractJob job;
+    protected final List<JobFilter> jobFilters;
+
+    public AbstractJobFilters(AbstractJob job, JobDefaultFilters jobDefaultFilters) {
         this.job = job;
         this.jobFilters = initJobFilters(job, jobDefaultFilters.getFilters());
-    }
-
-    protected List<JobFilter> jobFilters() {
-        return jobFilters;
     }
 
     protected List<JobFilter> initJobFilters(AbstractJob job, List<JobFilter> jobFilters) {
@@ -38,7 +34,7 @@ public abstract class AbstractJobFilters<T extends AbstractJob> {
             addJobFiltersFromJobAnnotation(job, result);
             return result;
         } catch (JobNotFoundException e) {
-            return new ArrayList<>();
+            return emptyList();
         }
     }
 
@@ -88,34 +84,17 @@ public abstract class AbstractJobFilters<T extends AbstractJob> {
     private static List<JobFilter> getOtherJobFilter(org.jobrunr.jobs.annotations.Job jobAnnotation) {
         return Stream.of(jobAnnotation.jobFilters())
                 .filter(jobFilter -> !ElectStateFilter.class.isAssignableFrom(jobFilter))
-                .map(AbstractJobFilters::createInstance)
+                .map(ReflectionUtils::newInstance)
                 .collect(toList());
     }
 
-    private static JobFilter createInstance(Class<? extends JobFilter> jobFilterClass) {
-        try {
-            return newInstanceCE(jobFilterClass);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("Do you want to use JobFilter Beans? This is only possible in the Pro version. Check out https://www.jobrunr.io/en/documentation/pro/job-filters/", e);
-        }
-    }
-
-    final <JFT extends JobFilter> Consumer<JFT> catchThrowable(Consumer<JFT> consumer) {
-        return jobFilter -> {
+    <T extends JobFilter> Consumer<T> catchThrowable(Consumer<T> consumer) {
+        return jobClientFilter -> {
             try {
-                long startTime = System.nanoTime();
-                consumer.accept(jobFilter);
-                long endTime = System.nanoTime();
-                logJobFilterTime(jobFilter, (endTime - startTime));
+                consumer.accept(jobClientFilter);
             } catch (Exception e) {
-                getLogger().error("Error evaluating JobFilter {}", jobFilter.getClass().getName(), e);
+                getLogger().error("Error evaluating jobfilter {}", jobClientFilter.getClass().getName(), e);
             }
         };
-    }
-
-    final void logJobFilterTime(JobFilter jobFilter, long durationInNanos) {
-        if (NANOSECONDS.toMillis(durationInNanos) > 10) {
-            getLogger().warn("JobFilter of type '{}' has slow performance of {}ms (a Job Filter should run under 10ms) which negatively impacts the overall functioning of JobRunr. JobRunr Pro can run slow running Job Filters without a negative performance impact.", jobFilter.getClass().getName(), NANOSECONDS.toMillis(durationInNanos));
-        }
     }
 }

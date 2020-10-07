@@ -7,9 +7,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.stream.Stream;
 
-public class JobCreationFilters extends AbstractJobFilters<AbstractJob> {
+public class JobCreationFilters extends AbstractJobFilters {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(JobCreationFilters.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(JobDefaultFilters.class);
 
     public JobCreationFilters(AbstractJob job, JobDefaultFilters jobDefaultFilters) {
         super(job, jobDefaultFilters);
@@ -24,7 +24,7 @@ public class JobCreationFilters extends AbstractJobFilters<AbstractJob> {
     }
 
     private Stream<JobClientFilter> jobClientFilters() {
-        return StreamUtils.ofType(jobFilters(), JobClientFilter.class);
+        return StreamUtils.ofType(jobFilters, JobClientFilter.class);
     }
 
     @Override

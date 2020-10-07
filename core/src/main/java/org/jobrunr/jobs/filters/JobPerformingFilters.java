@@ -1,7 +1,6 @@
 package org.jobrunr.jobs.filters;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.utils.streams.StreamUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,55 +8,43 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.stream.Stream;
 
-public class JobPerformingFilters extends AbstractJobFilters<Job> {
+public class JobPerformingFilters extends AbstractJobFilters {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JobPerformingFilters.class);
 
+    private Job job;
+
     public JobPerformingFilters(Job job, JobDefaultFilters jobFilters) {
         super(job, jobFilters);
+        this.job = job;
     }
 
     public void runOnStateElectionFilter() {
-        if (!job.hasStateChange()) return;
         electStateFilters().forEach(catchThrowable(electStateFilter -> electStateFilter.onStateElection(job, job.getJobState())));
     }
 
     public void runOnStateAppliedFilters() {
-        List<JobState> stateChanges = job.getStateChangesForJobFilters();
-        if (stateChanges.isEmpty()) return;
-        applyStateFilters().forEach(catchThrowable(applyStateFilter -> {
-            for (int i = stateChanges.size(); i >= 1; i--) {
-                applyStateFilter.onStateApplied(job, job.getJobState(-(i + 1)), job.getJobState(-i));
-            }
-        }));
+        applyStateFilters().forEach(catchThrowable(applyStateFilter -> applyStateFilter.onStateApplied(job, job.getJobState(-2), job.getJobState(-1))));
     }
 
     public void runOnJobProcessingFilters() {
         jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessing(job)));
     }
 
-    public void runOnJobProcessingSucceededFilters() {
-        jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessingSucceeded(job)));
-    }
-
-    public void runOnJobProcessingFailedFilters(Exception e) {
-        jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessingFailed(job, e)));
-    }
-
-    public void runOnJobFailedAfterRetriesFilters() {
-        jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onFailedAfterRetries(job)));
+    public void runOnJobProcessedFilters() {
+        jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessed(job)));
     }
 
     private Stream<ElectStateFilter> electStateFilters() {
-        return electStateFilters(jobFilters());
+        return electStateFilters(jobFilters);
     }
 
     private Stream<ApplyStateFilter> applyStateFilters() {
-        return applyStateFilters(jobFilters());
+        return applyStateFilters(jobFilters);
     }
 
     private Stream<JobServerFilter> jobServerFilters() {
-        return jobServerFilters(jobFilters());
+        return jobServerFilters(jobFilters);
     }
 
     private static Stream<ElectStateFilter> electStateFilters(List<JobFilter> jobFilters) {
@@ -76,5 +63,4 @@ public class JobPerformingFilters extends AbstractJobFilters<Job> {
     Logger getLogger() {
         return LOGGER;
     }
-
 }
