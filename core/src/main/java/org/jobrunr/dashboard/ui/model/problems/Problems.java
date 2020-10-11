@@ -1,19 +1,28 @@
 package org.jobrunr.dashboard.ui.model.problems;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
+import org.jobrunr.jobs.states.StateName;
+import org.jobrunr.storage.StorageProvider;
 
-public class Problems extends ConcurrentLinkedQueue<Problem> {
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.jobrunr.utils.JobUtils.jobExists;
+
+public class Problems extends ArrayList<Problem> {
+
+    public Problems(StorageProvider storageProvider) {
+        initProblems(storageProvider);
+    }
 
     public void addProblem(Problem problem) {
-        removeIf(someProblem -> someProblem.type.equals(problem.type));
         this.add(problem);
     }
 
-    public void removeProblemsOfType(String type) {
-        removeIf(problem -> type.equals(problem.type));
-    }
-
-    public boolean containsProblemOfType(String type) {
-        return this.stream().anyMatch(problem -> type.equals(problem.type));
+    private void initProblems(StorageProvider storageProvider) {
+        Set<String> jobsThatCannotBeFoundAnymore = storageProvider.getDistinctJobSignatures(StateName.SCHEDULED).stream().filter(jobSignature -> !jobExists(jobSignature)).collect(Collectors.toSet());
+        if (!jobsThatCannotBeFoundAnymore.isEmpty()) {
+            addProblem(new JobsNotFoundProblem(jobsThatCannotBeFoundAnymore));
+        }
     }
 }
