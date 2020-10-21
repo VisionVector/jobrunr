@@ -1,4 +1,4 @@
 ALTER TABLE jobrunr_backgroundjobservers
-    ADD deleteSucceededJobsAfter nvarchar(32);
+    ADD deleteSucceededJobsAfter nvarchar(64);
 ALTER TABLE jobrunr_backgroundjobservers
-    ADD permanentlyDeleteJobsAfter nvarchar(32);
+    ADD permanentlyDeleteJobsAfter nvarchar(64);
