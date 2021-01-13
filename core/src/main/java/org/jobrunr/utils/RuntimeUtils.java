@@ -1,11 +1,6 @@
 package org.jobrunr.utils;
 
-import static org.jobrunr.utils.StringUtils.substringBefore;
-
 public class RuntimeUtils {
-
-    private RuntimeUtils() {
-    }
 
     public static int getJvmVersion() {
         String version = System.getProperty("java.version");
@@ -17,7 +12,6 @@ public class RuntimeUtils {
                 version = version.substring(0, dot);
             }
         }
-        version = substringBefore(version, "-");
         return Integer.parseInt(version);
     }
 
