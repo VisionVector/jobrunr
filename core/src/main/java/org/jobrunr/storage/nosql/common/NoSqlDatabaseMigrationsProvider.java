@@ -7,19 +7,14 @@ import org.jobrunr.storage.nosql.common.migrations.NoSqlMigrationProvider;
 import org.jobrunr.storage.nosql.common.migrations.RunningOnJava11OrLowerWithinFatJarNoSqlMigrationProvider;
 import org.jobrunr.utils.RuntimeUtils;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
-
-import static java.util.Comparator.comparing;
 
 public class NoSqlDatabaseMigrationsProvider {
 
-    private List<Class<? extends NoSqlStorageProvider>> noSqlStorageProviderClasses;
+    private Class<? extends NoSqlStorageProvider> noSqlStorageProviderClass;
 
-    public NoSqlDatabaseMigrationsProvider(List<Class<? extends NoSqlStorageProvider>> noSqlStorageProviderClasses) {
-        this.noSqlStorageProviderClasses = noSqlStorageProviderClasses;
+    public NoSqlDatabaseMigrationsProvider(Class<? extends NoSqlStorageProvider> noSqlStorageProviderClass) {
+        this.noSqlStorageProviderClass = noSqlStorageProviderClass;
     }
 
     public Stream<NoSqlMigration> getMigrations() {
@@ -28,15 +23,9 @@ public class NoSqlDatabaseMigrationsProvider {
     }
 
     protected Stream<NoSqlMigration> getMigrations(NoSqlMigrationProvider migrationProvider) {
-        Map<String, NoSqlMigration> migrations = new HashMap<>();
-        for (Class<? extends NoSqlStorageProvider> noSqlStorageProvider : noSqlStorageProviderClasses) {
-            migrationProvider
-                    .getMigrations(noSqlStorageProvider)
-                    .stream()
-                    .filter(m -> m.getClassName().matches("^M[0-9]{3}_(.)*$"))
-                    .forEach(m -> migrations.put(m.getClassName(), m));
-        }
-        return migrations.values().stream().sorted(comparing(NoSqlMigration::getClassName));
+        return migrationProvider
+                .getMigrations(noSqlStorageProviderClass)
+                .filter(m -> m.getClassName().matches("^M[0-9]{3}_(.)*$"));
     }
 
     private NoSqlMigrationProvider getMigrationProvider() {

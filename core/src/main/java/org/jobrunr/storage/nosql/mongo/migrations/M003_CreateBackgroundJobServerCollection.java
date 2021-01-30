@@ -1,18 +1,15 @@
 package org.jobrunr.storage.nosql.mongo.migrations;
 
 import com.mongodb.client.MongoDatabase;
-
-import static org.jobrunr.storage.StorageProviderUtils.BackgroundJobServers;
-import static org.jobrunr.storage.StorageProviderUtils.elementPrefixer;
+import org.jobrunr.storage.StorageProviderUtils;
 
 public class M003_CreateBackgroundJobServerCollection extends MongoMigration {
 
     @Override
-    public void runMigration(MongoDatabase jobrunrDatabase, String collectionPrefix) {
-        String collectionName = elementPrefixer(collectionPrefix, BackgroundJobServers.NAME);
-        if (collectionExists(jobrunrDatabase, collectionName))
+    public void runMigration(MongoDatabase jobrunrDatabase) {
+        if (collectionExists(jobrunrDatabase, StorageProviderUtils.BackgroundJobServers.NAME))
             return; //why: to be compatible with existing installations not using Migrations yet
 
-        createCollection(jobrunrDatabase, collectionName);
+        jobrunrDatabase.createCollection(StorageProviderUtils.BackgroundJobServers.NAME);
     }
 }
