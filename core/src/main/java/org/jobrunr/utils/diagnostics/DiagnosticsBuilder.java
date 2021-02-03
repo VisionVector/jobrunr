@@ -2,7 +2,6 @@ package org.jobrunr.utils.diagnostics;
 
 import org.jobrunr.utils.io.IOUtils;
 
-import java.io.IOException;
 import java.io.StringWriter;
 import java.net.URL;
 import java.util.ArrayList;
@@ -115,7 +114,7 @@ public class DiagnosticsBuilder {
         return this;
     }
 
-    public String asMarkDown() {
+    public String AsMarkDown() {
         StringBuilder result = new StringBuilder();
         diagnosticsItems.forEach(diagnosticsItem -> result.append(diagnosticsItem.toMarkdown()));
         return result.toString();
@@ -140,14 +139,11 @@ public class DiagnosticsBuilder {
             final StringWriter writer = new StringWriter();
             new Thread(() -> IOUtils.copyStreamNoException(process.getInputStream(), writer)).start();
 
-            final int ignored = process.waitFor();
+            final int exitValue = process.waitFor();
             final String processOutput = writer.toString();
             return processOutput;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return "Unable to run javap command (" + e.getMessage() + ").";
-        } catch (IOException e) {
-            return "Unable to run javap command (" + e.getMessage() + ").";
+        } catch (Throwable t) {
+            return "Unable to run javap command (" + t.getMessage() + ").";
         }
     }
 

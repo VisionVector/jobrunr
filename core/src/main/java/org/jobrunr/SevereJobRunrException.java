@@ -1,16 +1,13 @@
 package org.jobrunr;
 
-import org.jobrunr.server.dashboard.DashboardNotification;
 import org.jobrunr.utils.diagnostics.DiagnosticsBuilder;
 
-import java.io.Serializable;
+public class SevereJobRunrException extends JobRunrException {
 
-public class SevereJobRunrException extends JobRunrException implements DashboardNotification {
-
-    private final DiagnosticsAware diagnosticsAware;
+    private DiagnosticsAware diagnosticsAware;
 
     public SevereJobRunrException(String message, DiagnosticsAware diagnosticsAware) {
-        super(message, (Exception) diagnosticsAware); // an ArchUnit test enforces that DiagnosticAware is always an Exception
+        super(message);
         this.diagnosticsAware = diagnosticsAware;
     }
 
@@ -18,7 +15,7 @@ public class SevereJobRunrException extends JobRunrException implements Dashboar
         return diagnosticsAware.getDiagnosticsInfo();
     }
 
-    public interface DiagnosticsAware extends Serializable {
+    public interface DiagnosticsAware {
         DiagnosticsBuilder getDiagnosticsInfo();
     }
 }

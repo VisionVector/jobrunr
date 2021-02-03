@@ -13,16 +13,14 @@ class DiagnosticsBuilderTest {
                 .withTitle("Title")
                 .withSubTitle("Subtitle")
                 .withLine("A line")
-                .withIndentedLine("An indented line")
                 .withBulletedLine("bulleted line")
-                .asMarkDown();
+                .AsMarkDown();
 
         assertThat(diagnostics)
                 .isNotEmpty()
                 .contains("## Title")
                 .contains("### Subtitle")
                 .contains("A line")
-                .contains("\tAn indented line")
                 .contains("- bulleted line");
     }
 }
