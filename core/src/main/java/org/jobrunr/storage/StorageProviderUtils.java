@@ -4,8 +4,6 @@ import org.jobrunr.jobs.Job;
 
 import java.util.List;
 
-import static org.jobrunr.utils.JobUtils.isNew;
-
 public class StorageProviderUtils {
 
     private StorageProviderUtils() {
@@ -14,15 +12,15 @@ public class StorageProviderUtils {
     private static final String FIELD_ID = "id";
 
     public static boolean notAllJobsAreNew(List<Job> jobs) {
-        return jobs.stream().anyMatch(job -> !isNew(job));
+        return jobs.stream().anyMatch(job -> job.getId() != null);
     }
 
     public static boolean notAllJobsAreExisting(List<Job> jobs) {
-        return jobs.stream().anyMatch(job -> isNew(job));
+        return jobs.stream().anyMatch(job -> job.getId() == null);
     }
 
     public static boolean areNewJobs(List<Job> jobs) {
-        return isNew(jobs.get(0));
+        return jobs.get(0).getId() == null;
     }
 
     public static final class Migrations {
