@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class CheckCastOperandInstruction extends VisitTypeInstruction {
 
-    public CheckCastOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public CheckCastOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
