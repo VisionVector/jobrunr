@@ -10,13 +10,12 @@ public class DupOperandInstruction extends ZeroOperandInstruction {
 
     @Override
     public void load() {
-        jobDetailsBuilder.pushInstructionOnStack(this);
+        // not needed
     }
 
     @Override
     public Object invokeInstruction() {
-        if (jobDetailsBuilder.getStack().isEmpty()) return DO_NOT_PUT_ON_STACK;
-        return jobDetailsBuilder.getStack().getLast();
+        return null;
     }
 
 }

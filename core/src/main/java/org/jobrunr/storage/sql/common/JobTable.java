@@ -83,10 +83,9 @@ public class JobTable extends Sql<Job> {
     }
 
     public Job save(Job jobToSave) {
-        boolean isNewJob = jobToSave.getVersion() == 0;
-        if (JobUtils.isNew(jobToSave)) {
-            //jobToSave.setId(UUID.randomUUID());
-            jobToSave.increaseVersion();
+        boolean isNewJob = jobToSave.getId() == null;
+        if (isNewJob) {
+            jobToSave.setId(UUID.randomUUID());
             insertOneJob(jobToSave);
         } else {
             jobToSave.increaseVersion();
@@ -209,7 +208,7 @@ public class JobTable extends Sql<Job> {
     }
 
     void insertAllJobs(List<Job> jobs) {
-        jobs.forEach(AbstractJob::increaseVersion);
+        jobs.forEach(JobTable::setId);
         insertAll(jobs, "into jobrunr_jobs values (:id, :version, :jobAsJson, :jobSignature, :state, :createdAt, :updatedAt, :scheduledAt, :recurringJobId)");
     }
 

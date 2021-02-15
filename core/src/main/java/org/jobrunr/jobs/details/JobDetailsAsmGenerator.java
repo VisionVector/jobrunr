@@ -2,135 +2,68 @@ package org.jobrunr.jobs.details;
 
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.details.instructions.*;
-import org.jobrunr.jobs.lambdas.*;
-import org.jobrunr.utils.reflection.ReflectionUtils;
+import org.jobrunr.jobs.lambdas.IocJobLambdaFromStream;
+import org.jobrunr.jobs.lambdas.JobLambdaFromStream;
+import org.jobrunr.jobs.lambdas.JobRunrJob;
 import org.objectweb.asm.*;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.annotation.Annotation;
 import java.lang.invoke.SerializedLambda;
-import java.lang.reflect.Field;
-import java.util.Optional;
 
-import static java.util.Arrays.stream;
 import static org.jobrunr.JobRunrException.shouldNotHappenException;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.getJavaClassContainingLambdaAsInputStream;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.getKotlinClassContainingLambdaAsInputStream;
-import static org.jobrunr.jobs.details.SerializedLambdaConverter.toSerializedLambda;
-import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
-import static org.jobrunr.utils.reflection.ReflectionUtils.getValueFromField;
 
 public class JobDetailsAsmGenerator implements JobDetailsGenerator {
+    private final SerializedLambdaConverter serializedLambdaConverter;
 
-    @Override
-    public JobDetails toJobDetails(JobLambda lambda) {
-        if (isKotlinLambda(lambda)) {
-            return new KotlinJobDetailsFinder(lambda).getJobDetails();
-        } else {
-            return new JavaJobDetailsFinder(lambda, toSerializedLambda(lambda)).getJobDetails();
-        }
+    public JobDetailsAsmGenerator() {
+        this.serializedLambdaConverter = new SerializedLambdaConverter();
     }
 
     @Override
-    public JobDetails toJobDetails(IocJobLambda lambda) {
-        if (isKotlinLambda(lambda)) {
-            if (lambda.getClass().getDeclaredClasses().length > 0) {
-                System.out.println("Contains inner classes!");
-            }
-            return new KotlinJobDetailsFinder(lambda, new Object()).getJobDetails();
-        } else {
-            return new JavaJobDetailsFinder(lambda, toSerializedLambda(lambda)).getJobDetails();
-        }
+    public <T extends JobRunrJob> JobDetails toJobDetails(T lambda) {
+        SerializedLambda serializedLambda = serializedLambdaConverter.toSerializedLambda(lambda);
+        JobDetailsFinder jobDetailsFinder = new JobDetailsFinder(serializedLambda);
+        return findJobDetailsInByteCode(lambda, jobDetailsFinder);
     }
 
     @Override
     public <T> JobDetails toJobDetails(T itemFromStream, JobLambdaFromStream<T> lambda) {
-        if (isKotlinLambda(lambda)) {
-            if (lambda.getClass().getDeclaredClasses().length > 0) {
-                System.out.println("Contains inner classes!");
-            }
-            return new KotlinJobDetailsFinder(lambda, itemFromStream).getJobDetails();
-        } else {
-            return new JavaJobDetailsFinder(lambda, toSerializedLambda(lambda), itemFromStream).getJobDetails();
-        }
+        SerializedLambda serializedLambda = serializedLambdaConverter.toSerializedLambda(lambda);
+        JobDetailsFinder jobDetailsFinder = new JobDetailsFinder(serializedLambda, itemFromStream);
+        return findJobDetailsInByteCode(lambda, jobDetailsFinder);
     }
 
     @Override
     public <S, T> JobDetails toJobDetails(T itemFromStream, IocJobLambdaFromStream<S, T> lambda) {
-        if (isKotlinLambda(lambda)) {
-            // why new Object(): it represents the item injected when we run the IocJobLambdaFromStream function
-            return new KotlinJobDetailsFinder(lambda, new Object(), itemFromStream).getJobDetails();
-        } else {
-            // why null: it represents the item injected when we run the IocJobLambdaFromStream function
-            return new JavaJobDetailsFinder(lambda, toSerializedLambda(lambda), null, itemFromStream).getJobDetails();
+        SerializedLambda serializedLambda = serializedLambdaConverter.toSerializedLambda(lambda);
+        JobDetailsFinder jobDetailsFinder = new JobDetailsFinder(serializedLambda, null, itemFromStream);
+        return findJobDetailsInByteCode(lambda, jobDetailsFinder);
+    }
+
+    private JobDetails findJobDetailsInByteCode(Object lambda, JobDetailsFinder jobDetailsFinder) {
+        try {
+            ClassReader parser = new ClassReader(JobDetailsGeneratorUtils.getClassContainingLambdaAsInputStream(lambda));
+            parser.accept(jobDetailsFinder, ClassReader.SKIP_FRAMES);
+            return jobDetailsFinder.getJobDetails();
+        } catch (IOException e) {
+            throw shouldNotHappenException(e);
         }
     }
 
-    private <T extends JobRunrJob> boolean isKotlinLambda(T lambda) {
-        return !lambda.getClass().isSynthetic() && stream(lambda.getClass().getAnnotations()).map(Annotation::annotationType).anyMatch(annotationType -> annotationType.getName().equals("kotlin.Metadata"));
-    }
+    private static class JobDetailsFinder extends ClassVisitor {
 
-    private static class JavaJobDetailsFinder extends JobDetailsFinder {
-
-        private final JobRunrJob jobRunrJob;
         private final SerializedLambda serializedLambda;
-
-        private JavaJobDetailsFinder(JobRunrJob jobRunrJob, SerializedLambda serializedLambda, Object... params) {
-            super(new JavaJobDetailsFinderContext(serializedLambda, params));
-            this.jobRunrJob = jobRunrJob;
-            this.serializedLambda = serializedLambda;
-            parse(getClassContainingLambdaAsInputStream());
-        }
-
-        @Override
-        protected boolean isLambdaContainingJobDetails(String name) {
-            return serializedLambda.getImplMethodName().startsWith("lambda$") && name.equals(serializedLambda.getImplMethodName());
-        }
-
-        @Override
-        protected InputStream getClassContainingLambdaAsInputStream() {
-            return getJavaClassContainingLambdaAsInputStream(jobRunrJob);
-        }
-    }
-
-    private static class KotlinJobDetailsFinder extends JobDetailsFinder {
-
-        private int methodCounter = 0;
-        private JobRunrJob jobRunrJob;
-
-        private KotlinJobDetailsFinder(JobRunrJob jobRunrJob, Object... params) {
-            super(new KotlinJobDetailsFinderContext(jobRunrJob, params));
-            this.jobRunrJob = jobRunrJob;
-            parse(getClassContainingLambdaAsInputStream());
-        }
-
-        @Override
-        protected boolean isLambdaContainingJobDetails(String name) {
-            if (name.equals("accept")) {
-                methodCounter++;
-            }
-            return name.equals("run") || (name.equals("accept") && methodCounter == 2);
-        }
-
-        @Override
-        protected InputStream getClassContainingLambdaAsInputStream() {
-            return getKotlinClassContainingLambdaAsInputStream(jobRunrJob);
-        }
-    }
-
-    private static abstract class JobDetailsFinder extends ClassVisitor {
-
         private final JobDetailsFinderContext jobDetailsFinderContext;
 
-        private JobDetailsFinder(JobDetailsFinderContext jobDetailsFinderContext) {
+        private JobDetailsFinder(SerializedLambda serializedLambda, Object... params) {
             super(Opcodes.ASM7);
-            this.jobDetailsFinderContext = jobDetailsFinderContext;
+            this.serializedLambda = serializedLambda;
+            this.jobDetailsFinderContext = new JobDetailsFinderContext(serializedLambda, params);
         }
 
         @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-            if (isLambdaContainingJobDetails(name)) {
+            if (serializedLambda.getImplMethodName().startsWith("lambda$") && name.equals(serializedLambda.getImplMethodName())) {
                 return new MethodVisitor(Opcodes.ASM7) {
 
                     @Override
@@ -186,21 +119,8 @@ public class JobDetailsAsmGenerator implements JobDetailsGenerator {
             }
         }
 
-        protected abstract boolean isLambdaContainingJobDetails(String name);
-
-        protected abstract InputStream getClassContainingLambdaAsInputStream();
-
         public JobDetails getJobDetails() {
             return jobDetailsFinderContext.getJobDetails();
-        }
-
-        protected void parse(InputStream inputStream) {
-            try {
-                ClassReader parser = new ClassReader(inputStream);
-                parser.accept(this, ClassReader.SKIP_FRAMES);
-            } catch (IOException e) {
-                throw shouldNotHappenException(e);
-            }
         }
     }
 }

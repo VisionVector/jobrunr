@@ -19,7 +19,7 @@
       }
     ]
   },
-  "id": "${json-unit.ignore}",
+  "id": null,
   "jobHistory": [
     {
       "@class": "org.jobrunr.jobs.states.EnqueuedState",
