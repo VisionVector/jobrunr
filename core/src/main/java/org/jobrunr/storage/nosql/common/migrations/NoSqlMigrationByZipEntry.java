@@ -9,23 +9,20 @@ import static org.jobrunr.utils.reflection.ReflectionUtils.toClassNameFromFileNa
 public class NoSqlMigrationByZipEntry implements NoSqlMigration {
 
     private final String name;
-    private final String className;
-    private final Class<?> migrationClass;
 
-    public NoSqlMigrationByZipEntry(String name) throws ClassNotFoundException {
+    public NoSqlMigrationByZipEntry(String name) {
         this.name = name;
-        this.className = substringAfterLast(name, "/");
-        this.migrationClass = loadClass(toClassNameFromFileName(name));
     }
 
     @Override
     public String getClassName() {
-        return className;
+        return substringAfterLast(name, "/");
     }
 
     @Override
     public Class<?> getMigrationClass() throws IOException, ClassNotFoundException {
-        return migrationClass;
+        String className = toClassNameFromFileName(name);
+        return loadClass(className);
     }
 
     @Override

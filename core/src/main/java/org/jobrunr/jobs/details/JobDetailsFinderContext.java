@@ -4,13 +4,19 @@ import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.JobParameter;
 import org.jobrunr.jobs.details.instructions.AbstractJVMInstruction;
+import org.jobrunr.jobs.lambdas.IocJobLambda;
 
+import java.lang.invoke.SerializedLambda;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 
-public abstract class JobDetailsFinderContext {
+import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.toFQClassName;
 
+public class JobDetailsFinderContext {
+
+    private final SerializedLambda serializedLambda;
     private final LinkedList<AbstractJVMInstruction> instructions;
     private final LinkedList<Object> stack;
     private final List<Object> localVariables;
@@ -19,17 +25,18 @@ public abstract class JobDetailsFinderContext {
     private String jobDetailsMethodName;
     private List<JobParameter> jobDetailsJobParameters;
 
-    public JobDetailsFinderContext(List<Object> localVariables) {
-        this(localVariables, null, null);
-    }
-
-    public JobDetailsFinderContext(List<Object> localVariables, String className, String methodName) {
+    public JobDetailsFinderContext(SerializedLambda serializedLambda, Object... params) {
+        this.serializedLambda = serializedLambda;
         this.instructions = new LinkedList<>();
         this.stack = new LinkedList<>();
-        this.localVariables = localVariables;
+        this.localVariables = initLocalVariables(params);
 
-        setClassName(className);
-        setMethodName(methodName);
+        init();
+    }
+
+    protected void init() {
+        setClassName(toFQClassName(serializedLambda.getImplClass()));
+        setMethodName(serializedLambda.getImplMethodName());
         setJobParameters(new ArrayList<>());
     }
 
@@ -78,6 +85,23 @@ public abstract class JobDetailsFinderContext {
                 instruction = pollFirstInstruction();
             }
         }
+    }
+
+    protected List<Object> initLocalVariables(Object[] params) {
+        List<Object> result = new ArrayList<>();
+        for (int i = 0; i < serializedLambda.getCapturedArgCount(); i++) {
+            final Object capturedArg = serializedLambda.getCapturedArg(i);
+            result.add(capturedArg);
+            //why: If the local variable at index is of type double or long, it occupies both index and index + 1. See https://docs.oracle.com/javase/specs/jvms/se8/html/jvms-4.html
+            if (capturedArg instanceof Long || capturedArg instanceof Double) {
+                result.add(null);
+            }
+        }
+        result.addAll(Arrays.asList(params));
+        if (IocJobLambda.class.getName().equals(toFQClassName(serializedLambda.getFunctionalInterfaceClass()))) {
+            result.add(null); // will be injected by IoC
+        }
+        return result;
     }
 
     public void setClassName(String className) {
