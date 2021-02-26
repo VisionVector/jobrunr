@@ -21,7 +21,9 @@ public class InvokeStaticInstruction extends VisitMethodInstruction {
         Class<?>[] paramTypes = findParamTypesFromDescriptorAsArray(descriptor);
         List<Object> parameters = getParametersUsingParamTypes(paramTypes);
 
-        return createObjectViaStaticMethod(className, methodName, paramTypes, parameters.toArray());
+        Object result = createObjectViaStaticMethod(className, methodName, paramTypes, parameters.toArray());
+
+        return isVoidInstruction() ? AbstractJVMInstruction.DO_NOT_PUT_ON_STACK : result;
     }
 
 }
