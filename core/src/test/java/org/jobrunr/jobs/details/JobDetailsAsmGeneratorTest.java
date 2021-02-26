@@ -31,6 +31,7 @@ import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.JobRunrAssertions.assertThat;
+import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.toFQResource;
 
 class JobDetailsAsmGeneratorTest {
 
@@ -54,9 +55,7 @@ class JobDetailsAsmGeneratorTest {
     @Disabled
     void logByteCode() {
         String name = this.getClass().getName();
-        //String location = new File(".").getAbsolutePath() + "/build/classes/java/test/" + toFQResource(name) + ".class";
-
-        String location = "/home/ronald/Projects/Personal/JobRunr/jobrunr/jobrunr-kotlin-support/build/classes/kotlin/test/org/jobrunr/jobs/details/JobDetailsAsmGeneratorForKotlinTest$testMethodReferenceJobLambdaInSameClass$jobDetails$1.class";
+        String location = new File(".").getAbsolutePath() + "/build/classes/java/test/" + toFQResource(name) + ".class";
         assertThatCode(() -> Textifier.main(new String[]{location})).doesNotThrowAnyException();
     }
 
@@ -257,7 +256,7 @@ class JobDetailsAsmGeneratorTest {
 
     @Test
     void testJobLambdaWithPathOfInLambda() {
-        JobLambda job = () -> testService.doWorkWithPath(Paths.get("/tmp/file.txt"));
+        JobLambda job = () -> testService.doWorkWithPath(Path.of("/tmp/file.txt"));
 
         JobDetails jobDetails = jobDetailsGenerator.toJobDetails(job);
         assertThat(jobDetails).hasClass(TestService.class).hasMethodName("doWorkWithPath");
@@ -617,12 +616,11 @@ class JobDetailsAsmGeneratorTest {
                 .hasFieldOrProperty("uuid");
     }
 
-    // Was TestServiceInterface
     @Test
     void testInlineJobLambdaFromInterface() {
         JobDetails jobDetails = jobDetailsGenerator.toJobDetails((JobLambda) () -> testServiceInterface.doWork());
         assertThat(jobDetails)
-                .hasClass(TestService.class)
+                .hasClass(TestServiceInterface.class)
                 .hasMethodName("doWork")
                 .hasNoArgs();
     }
