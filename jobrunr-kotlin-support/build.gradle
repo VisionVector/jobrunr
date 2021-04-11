@@ -7,8 +7,6 @@ plugins {
 dependencies {
   api project(':core')
 
-  api 'org.koin:koin-core:2.2.2'
-
   testImplementation project(':core')
   testImplementation testFixtures(project(":core"))
 
