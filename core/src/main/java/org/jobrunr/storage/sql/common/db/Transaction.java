@@ -6,19 +6,27 @@ import java.sql.SQLException;
 public class Transaction implements AutoCloseable {
 
     private final Connection conn;
-    private final boolean originalAutoCommit;
+    private final Boolean originalAutoCommit;
+    private final Boolean enableAutocommit;
     private boolean committed;
 
     public Transaction(Connection conn) throws SQLException {
+        this(conn, null);
+    }
+
+    public Transaction(Connection conn, Boolean enableAutocommit) throws SQLException {
         this.conn = conn;
         this.originalAutoCommit = conn.getAutoCommit();
-        if (originalAutoCommit) {
-            conn.setAutoCommit(false);
+        this.enableAutocommit = enableAutocommit;
+        if (enableAutocommit != null) {
+            conn.setAutoCommit(enableAutocommit);
         }
     }
 
     public void commit() throws SQLException {
-        conn.commit();
+        if (!originalAutoCommit || (enableAutocommit != null && !enableAutocommit)) {
+            conn.commit();
+        }
         committed = true;
     }
 
@@ -28,7 +36,7 @@ public class Transaction implements AutoCloseable {
             conn.rollback();
         }
         // we messed with autocommit, restore original value
-        if (originalAutoCommit != conn.getAutoCommit()) {
+        if (enableAutocommit != null) {
             conn.setAutoCommit(originalAutoCommit);
         }
     }

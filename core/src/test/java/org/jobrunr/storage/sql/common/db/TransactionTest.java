@@ -22,7 +22,7 @@ class TransactionTest {
     @Test
     void testTransactionSucceedsWithAutocommitTrue() throws SQLException {
         //GIVEN
-        when(connection.getAutoCommit()).thenReturn(true, false);
+        when(connection.getAutoCommit()).thenReturn(true);
         final Transaction transaction = new Transaction(connection);
 
         //WHEN
@@ -30,9 +30,9 @@ class TransactionTest {
         transaction.close();
 
         //THEN
-        verify(connection).commit();
+        verify(connection, never()).commit();
         verify(connection, never()).rollback();
-        verify(connection).setAutoCommit(true);
+        verify(connection, never()).setAutoCommit(anyBoolean());
     }
 
     @Test
@@ -54,7 +54,7 @@ class TransactionTest {
     @Test
     void testTransactionFailsWithAutocommitTrue() throws SQLException {
         //GIVEN
-        when(connection.getAutoCommit()).thenReturn(true, false);
+        when(connection.getAutoCommit()).thenReturn(true);
         final Transaction transaction = new Transaction(connection);
 
         //WHEN
@@ -62,8 +62,9 @@ class TransactionTest {
 
         //THEN
         verify(connection, never()).commit();
+        // not 100 % sure about this one since autocommit is true.
         verify(connection).rollback();
-        verify(connection).setAutoCommit(true);
+        verify(connection, never()).setAutoCommit(anyBoolean());
     }
 
     @Test
@@ -79,5 +80,36 @@ class TransactionTest {
         verify(connection, never()).commit();
         verify(connection).rollback();
         verify(connection, never()).setAutoCommit(anyBoolean());
+    }
+
+    @Test
+    void testTransactionSucceedsWithAutocommitTrueButOverriddenInTransaction() throws SQLException {
+        //GIVEN
+        when(connection.getAutoCommit()).thenReturn(true);
+        final Transaction transaction = new Transaction(connection, false);
+
+        //WHEN
+        transaction.commit();
+        transaction.close();
+
+        //THEN
+        verify(connection).commit();
+        verify(connection, never()).rollback();
+        verify(connection).setAutoCommit(true);
+    }
+
+    @Test
+    void testTransactionFailsWithAutocommitTrueButOverriddenInTransaction() throws SQLException {
+        //GIVEN
+        when(connection.getAutoCommit()).thenReturn(true);
+        final Transaction transaction = new Transaction(connection, false);
+
+        //WHEN
+        transaction.close();
+
+        //THEN
+        verify(connection, never()).commit();
+        verify(connection).rollback();
+        verify(connection).setAutoCommit(true);
     }
 }
