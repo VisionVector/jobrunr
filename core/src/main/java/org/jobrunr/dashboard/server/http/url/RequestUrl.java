@@ -4,14 +4,8 @@ import org.jobrunr.utils.reflection.ReflectionUtils;
 import org.jobrunr.utils.reflection.autobox.Autoboxer;
 
 import java.util.AbstractMap.SimpleImmutableEntry;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.Map.Entry;
-import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.groupingBy;
@@ -78,9 +72,9 @@ public class RequestUrl {
     private Map<String, List<String>> initQueryParams(String url) {
         if (!url.contains("?")) return Collections.emptyMap();
 
-        return Collections.unmodifiableMap(Arrays.stream(url.substring(url.indexOf('?') + 1).split("&"))
+        return Arrays.stream(url.substring(url.indexOf('?') + 1).split("&"))
                 .map(this::splitQueryParameter)
-                .collect(groupingBy(SimpleImmutableEntry::getKey, LinkedHashMap::new, mapping(Entry::getValue, toList()))));
+                .collect(groupingBy(SimpleImmutableEntry::getKey, LinkedHashMap::new, mapping(Entry::getValue, toList())));
     }
 
     private SimpleImmutableEntry<String, String> splitQueryParameter(String it) {
