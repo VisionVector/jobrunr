@@ -1,10 +1,20 @@
-import {useEffect, useState} from 'react';
-import {Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle} from "@mui/material";
+import React from 'react';
+import {Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle} from "@material-ui/core";
+import {makeStyles} from "@material-ui/core/styles";
+
+const useStyles = makeStyles(theme => ({
+    dialogActions: {
+        padding: '1rem'
+    }
+}));
 
 export default function GithubStarPopup() {
-    const [visible, setVisible] = useState(false);
 
-    useEffect(() => {
+    const classes = useStyles();
+    const [visible, setVisible] = React.useState(false);
+
+
+    React.useEffect(() => {
         let popupShown = localStorage.getItem('githubStarPopupShown');
         if (popupShown === 'true') {
             return;
@@ -45,26 +55,25 @@ export default function GithubStarPopup() {
             aria-describedby="github-dialog-description"
         >
             <DialogTitle id="github-dialog-title">
-                👋 Can I ask you something?
+                Can I ask you something?
             </DialogTitle>
             <DialogContent dividers>
                 <DialogContentText id="github-dialog-description">
                     You've been using JobRunr for about a week now - I hope you like it! <br/><br/>
                     If JobRunr makes your life easier, could you please <a
-                    href="https://github.com/jobrunr/jobrunr/stargazers" target="_blank" rel="noreferrer">star the
-                    project
+                    href="https://github.com/jobrunr/jobrunr/stargazers" target="_blank" rel="noopener">star the project
                     on Github</a> (if you have not done so already) or write a small success story in the <a
                     href="https://github.com/jobrunr/jobrunr/discussions/categories/show-and-tell">Show and
                     tell</a> category of <a href="https://github.com/jobrunr/jobrunr/discussions" target="_blank"
-                                            rel="noreferrer">Github discussions</a>? <em>I would really appreciate
-                    it!</em> 🙏<br/><br/>
+                                            rel="noopener">Github discussions</a>? <em>You would do me a huge
+                    favor!</em><br/><br/>
                     If not, can you please start a <a href="https://github.com/jobrunr/jobrunr/discussions"
-                                                      target="_blank" rel="noreferrer">Github discussion</a> and tell me
+                                                      target="_blank" rel="noopener">Github discussion</a> and tell me
                     what's giving you a hard time?<br/><br/>
                     Thanks for your support!
                 </DialogContentText>
             </DialogContent>
-            <DialogActions style={{padding: '1rem'}}>
+            <DialogActions className={classes.dialogActions}>
                 <Button onClick={remindMeLater} color="inherit">
                     remind me later
                 </Button>
