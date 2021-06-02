@@ -17,12 +17,12 @@ class UnresolvableConcurrentJobModificationExceptionTest {
         final Job jobFromStorage = aFailedJob().build();
 
         final ConcurrentJobModificationResolveResult resolveResult = ConcurrentJobModificationResolveResult.failed(localJob, jobFromStorage);
-        final UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException = new UnresolvableConcurrentJobModificationException(singletonList(resolveResult), new Exception());
+        final UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException = new UnresolvableConcurrentJobModificationException(singletonList(resolveResult));
 
-        final String markDown = unresolvableConcurrentJobModificationException.getDiagnosticsInfo().asMarkDown();
+        final String markDown = unresolvableConcurrentJobModificationException.getDiagnosticsInfo().AsMarkDown();
         assertThat(markDown)
-                .containsPattern("SUCCEEDED (.*) ← PROCESSING (.*) ← ENQUEUED")
-                .containsPattern("FAILED (.*) ← PROCESSING (.*) ← ENQUEUED");
+                .containsPattern("SUCCEEDED (.*) <- PROCESSING (.*) <- ENQUEUED")
+                .containsPattern("FAILED (.*) <- PROCESSING (.*) <- ENQUEUED");
     }
 
     @Test
@@ -31,26 +31,12 @@ class UnresolvableConcurrentJobModificationExceptionTest {
         final Job jobFromStorage = aFailedJob().build();
 
         final ConcurrentJobModificationResolveResult resolveResult = ConcurrentJobModificationResolveResult.failed(localJob, jobFromStorage);
-        final UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException = new UnresolvableConcurrentJobModificationException(singletonList(resolveResult), new Exception());
+        final UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException = new UnresolvableConcurrentJobModificationException(singletonList(resolveResult));
 
-        final String markDown = unresolvableConcurrentJobModificationException.getDiagnosticsInfo().asMarkDown();
+        final String markDown = unresolvableConcurrentJobModificationException.getDiagnosticsInfo().AsMarkDown();
         assertThat(markDown)
                 .containsPattern("ENQUEUED")
-                .containsPattern("FAILED (.*) ← PROCESSING (.*) ← ENQUEUED");
+                .containsPattern("FAILED (.*) <- PROCESSING (.*) <- ENQUEUED");
     }
 
-    @Test
-    void logsAllInfoAlsoToConsole() {
-        final Job localJob = anEnqueuedJob().build();
-        final Job jobFromStorage = aFailedJob().build();
-
-        final ConcurrentJobModificationResolveResult resolveResult = ConcurrentJobModificationResolveResult.failed(localJob, jobFromStorage);
-        final UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException = new UnresolvableConcurrentJobModificationException(singletonList(resolveResult), new Exception());
-
-        assertThat(unresolvableConcurrentJobModificationException)
-                .hasMessageContaining("Job Name: an enqueued job")
-                .hasMessageContaining("Job Signature: java.lang.System.out.println(java.lang.String)")
-                .hasMessageContaining("Local state: ENQUEUED")
-                .hasMessageContaining("Storage state: FAILED");
-    }
 }
