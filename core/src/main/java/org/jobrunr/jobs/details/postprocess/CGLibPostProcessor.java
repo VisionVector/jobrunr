@@ -2,18 +2,16 @@ package org.jobrunr.jobs.details.postprocess;
 
 import org.jobrunr.jobs.JobDetails;
 
-import static org.jobrunr.utils.StringUtils.isNotNullOrEmpty;
 import static org.jobrunr.utils.StringUtils.substringBefore;
-import static org.jobrunr.utils.StringUtils.substringBetween;
 
 public class CGLibPostProcessor implements JobDetailsPostProcessor {
 
     @Override
     public JobDetails postProcess(JobDetails jobDetails) {
-        if (isNotNullOrEmpty(substringBetween(jobDetails.getClassName(), "$$", "$$"))) {
+        if (jobDetails.getClassName().matches("(.*)\\$\\$EnhancerBy(.*)CGLIB(.*)")) {
             return new JobDetails(
-                    substringBefore(jobDetails.getClassName(), "$$"),
-                    jobDetails.getStaticFieldName(),
+                    substringBefore(jobDetails.getClassName(), "$$EnhancerBy"),
+                    jobDetails.getStaticFieldName().orElse(null),
                     jobDetails.getMethodName(),
                     jobDetails.getJobParameters()
             );
