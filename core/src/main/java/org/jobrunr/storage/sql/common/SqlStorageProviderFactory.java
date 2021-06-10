@@ -3,7 +3,6 @@ package org.jobrunr.storage.sql.common;
 import org.jobrunr.JobRunrException;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.storage.sql.SqlStorageProvider;
-import org.jobrunr.storage.sql.common.DefaultSqlStorageProvider.DatabaseOptions;
 
 import javax.sql.DataSource;
 import java.lang.reflect.Constructor;
@@ -18,26 +17,22 @@ public class SqlStorageProviderFactory {
     }
 
     public static StorageProvider using(DataSource dataSource) {
-        return using(dataSource, null, DatabaseOptions.CREATE);
-    }
-
-    public static StorageProvider using(DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
         final SqlStorageProviderFactory sqlStorageProviderFactory = new SqlStorageProviderFactory();
-        return sqlStorageProviderFactory.getStorageProviderUsingDataSource(dataSource, schemaName, databaseOptions);
+        return sqlStorageProviderFactory.getStorageProviderUsingDataSource(dataSource);
     }
 
-    StorageProvider getStorageProviderUsingDataSource(DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
+    StorageProvider getStorageProviderUsingDataSource(DataSource dataSource) {
         try (Connection connection = dataSource.getConnection()) {
             String jdbcUrl = connection.getMetaData().getURL();
-            return getStorageProviderByJdbcUrl(jdbcUrl, dataSource, schemaName, databaseOptions);
+            return getStorageProviderByJdbcUrl(jdbcUrl, dataSource);
         } catch (SQLException e) {
             throw JobRunrException.shouldNotHappenException(e);
         }
     }
 
-    StorageProvider getStorageProviderByJdbcUrl(String jdbcUrl, DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
+    StorageProvider getStorageProviderByJdbcUrl(String jdbcUrl, DataSource dataSource) {
         final Class<SqlStorageProvider> storageProviderClassByJdbcUrl = getStorageProviderClassByJdbcUrl(jdbcUrl);
-        return getStorageProvider(storageProviderClassByJdbcUrl, dataSource, schemaName, databaseOptions);
+        return getStorageProvider(storageProviderClassByJdbcUrl, dataSource);
     }
 
     Class<SqlStorageProvider> getStorageProviderClassByJdbcUrl(String jdbcUrl) {
@@ -59,10 +54,10 @@ public class SqlStorageProviderFactory {
         throw unsupportedDataSourceException(jdbcUrl);
     }
 
-    StorageProvider getStorageProvider(Class<SqlStorageProvider> jobStorageProviderClass, DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
+    StorageProvider getStorageProvider(Class<SqlStorageProvider> jobStorageProviderClass, DataSource dataSource) {
         try {
-            final Constructor<?> declaredConstructor = jobStorageProviderClass.getDeclaredConstructor(DataSource.class, String.class, DatabaseOptions.class);
-            return (StorageProvider) declaredConstructor.newInstance(dataSource, schemaName, databaseOptions);
+            final Constructor<?> declaredConstructor = jobStorageProviderClass.getDeclaredConstructor(DataSource.class);
+            return (StorageProvider) declaredConstructor.newInstance(dataSource);
         } catch (ReflectiveOperationException e) {
             throw JobRunrException.shouldNotHappenException(e);
         }
