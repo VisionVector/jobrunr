@@ -1,26 +1,13 @@
 package org.jobrunr.storage.sql.oracle;
 
 import org.jobrunr.storage.sql.common.DefaultSqlStorageProvider;
-import org.jobrunr.storage.sql.common.db.dialect.OracleDialect;
 
 import javax.sql.DataSource;
 
 public class OracleStorageProvider extends DefaultSqlStorageProvider {
 
     public OracleStorageProvider(DataSource dataSource) {
-        this(dataSource, DatabaseOptions.CREATE);
-    }
-
-    public OracleStorageProvider(DataSource dataSource, String schemaName) {
-        this(dataSource, schemaName, DatabaseOptions.CREATE);
-    }
-
-    public OracleStorageProvider(DataSource dataSource, DatabaseOptions databaseOptions) {
-        super(dataSource, new OracleDialect(), databaseOptions);
-    }
-
-    public OracleStorageProvider(DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
-        super(dataSource, new OracleDialect(), schemaName, databaseOptions);
+        super(dataSource);
     }
 
 }
