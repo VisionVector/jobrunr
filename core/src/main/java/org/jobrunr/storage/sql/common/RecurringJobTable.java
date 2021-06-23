@@ -4,7 +4,6 @@ import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.storage.sql.common.db.Sql;
 import org.jobrunr.storage.sql.common.db.SqlResultSet;
-import org.jobrunr.storage.sql.common.db.dialect.Dialect;
 
 import javax.sql.DataSource;
 import java.util.List;
@@ -17,10 +16,10 @@ public class RecurringJobTable extends Sql<RecurringJob> {
 
     private final JobMapper jobMapper;
 
-    public RecurringJobTable(DataSource dataSource, Dialect dialect, String tablePrefix, JobMapper jobMapper) {
+    public RecurringJobTable(DataSource dataSource, JobMapper jobMapper) {
         this.jobMapper = jobMapper;
         this
-                .using(dataSource, dialect, tablePrefix, "jobrunr_recurring_jobs")
+                .using(dataSource)
                 .with(FIELD_JOB_AS_JSON, jobMapper::serializeRecurringJob);
     }
 
