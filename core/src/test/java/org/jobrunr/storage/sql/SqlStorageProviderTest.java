@@ -4,26 +4,16 @@ import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.storage.StorageProviderTest;
 import org.jobrunr.storage.sql.common.SqlStorageProviderFactory;
-import org.jobrunr.storage.sql.common.db.Sql;
-import org.jobrunr.storage.sql.common.db.Transaction;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
-import org.junit.jupiter.api.BeforeAll;
 import org.mockito.internal.util.reflection.Whitebox;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 
 import javax.sql.DataSource;
 import java.time.Duration;
-import java.util.Map;
 
 import static org.jobrunr.utils.resilience.RateLimiter.Builder.rateLimit;
 
 public abstract class SqlStorageProviderTest extends StorageProviderTest {
-
-    @BeforeAll
-    static void clearParsedStatementCache() {
-        final Map<?, ?> parsedStatementCache = Whitebox.getInternalState(Sql.forType(null), "parsedStatementCache");
-        parsedStatementCache.clear();
-    }
 
     private static Class<? extends SqlStorageProviderTest> currentTestClass;
     private static int testMethodIndex;
