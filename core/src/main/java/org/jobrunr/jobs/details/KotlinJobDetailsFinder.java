@@ -5,43 +5,31 @@ import org.jobrunr.utils.reflection.ReflectionUtils;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.Opcodes;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.util.Optional;
 
-import static org.jobrunr.JobRunrException.shouldNotHappenException;
 import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.getKotlinClassContainingLambdaAsInputStream;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.toFQResource;
 import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
 import static org.jobrunr.utils.reflection.ReflectionUtils.getValueFromField;
 
 public class KotlinJobDetailsFinder extends AbstractJobDetailsFinder {
 
-    private static final String INVOKE = "invoke";
-    private static final String ACCEPT = "accept";
-    private static final String RUN = "run";
-
     private enum KotlinVersion {
-        ONE_FOUR,
-        ONE_FIVE,
-        ONE_SIX
+        OneFour,
+        OneFive
     }
 
-    private final JobRunrJob jobRunrJob;
     private int methodCounter = 0;
     private KotlinVersion kotlinVersion;
+    private JobRunrJob jobRunrJob;
 
     private String nestedKotlinClassWithMethodReference;
 
     KotlinJobDetailsFinder(JobRunrJob jobRunrJob, Object... params) {
-        super(new KotlinJobDetailsBuilder(jobRunrJob, params));
+        super(new KotlinJobDetailsFinderContext(jobRunrJob, params));
         this.jobRunrJob = jobRunrJob;
-        try (InputStream classContainingLambdaInputStream = getClassContainingLambdaAsInputStream()) {
-            parse(classContainingLambdaInputStream);
-        } catch (IOException e) {
-            throw shouldNotHappenException(e);
-        }
+        parse(getClassContainingLambdaAsInputStream());
     }
 
     @Override
@@ -52,11 +40,9 @@ public class KotlinJobDetailsFinder extends AbstractJobDetailsFinder {
                 if ("mv".equals(name)) {
                     int[] version = cast(value);
                     if (version[0] == 1 && version[1] == 4) {
-                        kotlinVersion = KotlinVersion.ONE_FOUR;
+                        kotlinVersion = KotlinVersion.OneFour;
                     } else if (version[0] == 1 && version[1] == 5) {
-                        kotlinVersion = KotlinVersion.ONE_FIVE;
-                    } else if (version[0] == 1 && version[1] == 6) {
-                        kotlinVersion = KotlinVersion.ONE_SIX;
+                        kotlinVersion = KotlinVersion.OneFive;
                     } else {
                         throw new UnsupportedOperationException("The Kotlin version " + version[0] + "." + version[1] + " is unsupported");
                     }
@@ -67,13 +53,13 @@ public class KotlinJobDetailsFinder extends AbstractJobDetailsFinder {
 
     @Override
     protected boolean isLambdaContainingJobDetails(String name) {
-        if (name.equals(ACCEPT) || name.equals(INVOKE)) {
+        if (name.equals("accept") || name.equals("invoke")) {
             methodCounter++;
         }
-        if (KotlinVersion.ONE_FOUR.equals(kotlinVersion)) {
-            return name.equals(RUN) || ((name.equals(ACCEPT) || name.equals(INVOKE)) && methodCounter == 2);
+        if (KotlinVersion.OneFive.equals(kotlinVersion)) {
+            return name.equals("run") || ((name.equals("accept") || name.equals("invoke")) && methodCounter == 1);
         } else {
-            return name.equals(RUN) || ((name.equals(ACCEPT) || name.equals(INVOKE)) && methodCounter == 1);
+            return name.equals("run") || ((name.equals("accept") || name.equals("invoke")) && methodCounter == 2);
         }
     }
 
@@ -90,7 +76,7 @@ public class KotlinJobDetailsFinder extends AbstractJobDetailsFinder {
     }
 
     @Override
-    protected void parse(InputStream inputStream) throws IOException {
+    protected void parse(InputStream inputStream) {
         Optional<Field> field = ReflectionUtils.findField(jobRunrJob.getClass(), "function");
         if (field.isPresent()) {
             getJobDetailsFromKotlinFunction(field.get());
@@ -106,21 +92,16 @@ public class KotlinJobDetailsFinder extends AbstractJobDetailsFinder {
         Field name = ReflectionUtils.getField(function.getClass(), "name");
         Class<?> receiverClass = getValueFromField(receiver, function).getClass();
         String methodName = cast(getValueFromField(name, function));
-        jobDetailsBuilder.setClassName(receiverClass.getName());
-        jobDetailsBuilder.setMethodName(methodName);
+        jobDetailsFinderContext.setClassName(receiverClass.getName());
+        jobDetailsFinderContext.setMethodName(methodName);
     }
 
-    private void parseNestedClassIfItIsAMethodReference() throws IOException {
-        boolean isNestedKotlinClassWithMethodReference = nestedKotlinClassWithMethodReference != null
-                && !toFQResource(jobRunrJob.getClass().getName()).equals(nestedKotlinClassWithMethodReference);
-
-        if (isNestedKotlinClassWithMethodReference) {
+    private void parseNestedClassIfItIsAMethodReference() {
+        if (nestedKotlinClassWithMethodReference != null) {
             String location = "/" + nestedKotlinClassWithMethodReference + ".class";
-            try (InputStream inputStream = jobRunrJob.getClass().getResourceAsStream(location)) {
-                super.parse(inputStream);
-                while (jobDetailsBuilder.getInstructions().size() > 1) {
-                    jobDetailsBuilder.pollFirstInstruction();
-                }
+            super.parse(jobRunrJob.getClass().getResourceAsStream(location));
+            while (jobDetailsFinderContext.getInstructions().size() > 1) {
+                jobDetailsFinderContext.pollFirstInstruction();
             }
         }
     }

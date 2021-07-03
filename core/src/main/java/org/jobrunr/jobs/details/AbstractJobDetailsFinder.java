@@ -1,33 +1,21 @@
 package org.jobrunr.jobs.details;
 
-import org.jobrunr.configuration.JobRunr;
 import org.jobrunr.jobs.JobDetails;
-import org.jobrunr.jobs.details.instructions.AllJVMInstructions;
-import org.jobrunr.jobs.details.instructions.InvokeDynamicInstruction;
-import org.jobrunr.jobs.details.instructions.LdcInstruction;
-import org.jobrunr.jobs.details.instructions.SingleIntOperandInstruction;
-import org.jobrunr.jobs.details.instructions.VisitFieldInstruction;
-import org.jobrunr.jobs.details.instructions.VisitLocalVariableInstruction;
-import org.jobrunr.jobs.details.instructions.VisitMethodInstruction;
-import org.jobrunr.jobs.details.instructions.VisitTypeInstruction;
-import org.jobrunr.jobs.details.instructions.ZeroOperandInstruction;
-import org.jobrunr.utils.JarUtils;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
+import org.jobrunr.jobs.details.instructions.*;
+import org.objectweb.asm.*;
 
 import java.io.IOException;
 import java.io.InputStream;
 
+import static org.jobrunr.JobRunrException.shouldNotHappenException;
+
 abstract class AbstractJobDetailsFinder extends ClassVisitor {
 
-    protected final JobDetailsBuilder jobDetailsBuilder;
+    protected final JobDetailsFinderContext jobDetailsFinderContext;
 
-    protected AbstractJobDetailsFinder(JobDetailsBuilder jobDetailsBuilder) {
+    protected AbstractJobDetailsFinder(JobDetailsFinderContext jobDetailsFinderContext) {
         super(Opcodes.ASM7);
-        this.jobDetailsBuilder = jobDetailsBuilder;
+        this.jobDetailsFinderContext = jobDetailsFinderContext;
     }
 
     @Override
@@ -37,49 +25,49 @@ abstract class AbstractJobDetailsFinder extends ClassVisitor {
 
                 @Override
                 public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-                    VisitFieldInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    VisitFieldInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     instruction.load(owner, name, descriptor);
                 }
 
                 @Override
                 public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrapMethodHandle, Object... bootstrapMethodArguments) {
-                    InvokeDynamicInstruction instruction = AllJVMInstructions.get(Opcodes.INVOKEDYNAMIC, jobDetailsBuilder);
+                    InvokeDynamicInstruction instruction = AllJVMInstructions.get(Opcodes.INVOKEDYNAMIC, jobDetailsFinderContext);
                     instruction.load(name, descriptor, bootstrapMethodHandle, bootstrapMethodArguments);
                 }
 
                 @Override
                 public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
-                    VisitMethodInstruction visitMethodInstruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    VisitMethodInstruction visitMethodInstruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     visitMethodInstruction.load(owner, name, descriptor, isInterface);
                 }
 
                 @Override
                 public void visitInsn(int opcode) {
-                    ZeroOperandInstruction zeroOperandInstruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    ZeroOperandInstruction zeroOperandInstruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     zeroOperandInstruction.load();
                 }
 
                 @Override
                 public void visitVarInsn(int opcode, int variable) {
-                    VisitLocalVariableInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    VisitLocalVariableInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     instruction.load(variable);
                 }
 
                 @Override
                 public void visitIntInsn(int opcode, int operand) {
-                    SingleIntOperandInstruction singleIntOperandInstruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    SingleIntOperandInstruction singleIntOperandInstruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     singleIntOperandInstruction.load(operand);
                 }
 
                 @Override
                 public void visitLdcInsn(Object value) {
-                    LdcInstruction ldcInstruction = AllJVMInstructions.get(Opcodes.LDC, jobDetailsBuilder);
+                    LdcInstruction ldcInstruction = AllJVMInstructions.get(Opcodes.LDC, jobDetailsFinderContext);
                     ldcInstruction.load(value);
                 }
 
                 @Override
                 public void visitTypeInsn(int opcode, String type) {
-                    VisitTypeInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsBuilder);
+                    VisitTypeInstruction instruction = AllJVMInstructions.get(opcode, jobDetailsFinderContext);
                     instruction.load(type);
                 }
             };
@@ -93,20 +81,15 @@ abstract class AbstractJobDetailsFinder extends ClassVisitor {
     protected abstract InputStream getClassContainingLambdaAsInputStream();
 
     public JobDetails getJobDetails() {
-        return jobDetailsBuilder.getJobDetails();
+        return jobDetailsFinderContext.getJobDetails();
     }
 
-    protected void parse(InputStream inputStream) throws IOException {
+    protected void parse(InputStream inputStream) {
         try {
             ClassReader parser = new ClassReader(inputStream);
             parser.accept(this, ClassReader.SKIP_FRAMES);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage().startsWith("Unsupported class file")) {
-                String requiredAsmVersion = JarUtils.getManifestAttributeValue(JobRunr.class, "Minimum-ASM-Version");
-                String actualAsmVersion = JarUtils.getVersion(Opcodes.class);
-                throw new IllegalArgumentException("JobRunr needs (and automatically adds) ASM " + requiredAsmVersion + " as a transitive dependency but you have ASM " + actualAsmVersion + " on the classpath.", e);
-            }
-            throw e;
+        } catch (IOException e) {
+            throw shouldNotHappenException(e);
         }
     }
 
