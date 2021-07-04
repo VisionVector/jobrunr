@@ -8,39 +8,35 @@ import org.jobrunr.jobs.details.postprocess.CGLibPostProcessor;
 import org.jobrunr.jobs.details.postprocess.JobDetailsPostProcessor;
 
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedList;
 import java.util.List;
 
 import static java.util.Collections.singletonList;
-import static org.jobrunr.utils.reflection.ReflectionUtils.classExists;
 
-@SuppressWarnings("NonApiType")
 public abstract class JobDetailsBuilder {
 
     private final LinkedList<AbstractJVMInstruction> instructions;
     private final LinkedList<Object> stack;
     private final List<Object> localVariables;
-    private final List<JobDetailsPostProcessor> jobDetailsPostProcessors;
     private String jobDetailsClassName;
     private String jobDetailsStaticFieldName;
     private String jobDetailsMethodName;
     private List<JobParameter> jobDetailsJobParameters;
+    private List<JobDetailsPostProcessor> jobDetailsPostProcessors;
 
     protected JobDetailsBuilder(List<Object> localVariables) {
         this(localVariables, null, null);
     }
 
-    @SuppressWarnings("JdkObsolete") // we want to keep the linked list here
     protected JobDetailsBuilder(List<Object> localVariables, String className, String methodName) {
         this.instructions = new LinkedList<>();
         this.stack = new LinkedList<>();
         this.localVariables = localVariables;
-        this.jobDetailsPostProcessors = singletonList(new CGLibPostProcessor());
 
         setClassName(className);
         setMethodName(methodName);
         setJobParameters(new ArrayList<>());
+        jobDetailsPostProcessors = singletonList(new CGLibPostProcessor());
     }
 
     public void pushInstructionOnStack(AbstractJVMInstruction jvmInstruction) {
@@ -58,7 +54,7 @@ public abstract class JobDetailsBuilder {
         this.localVariables.add(o);
     }
 
-    public Deque<AbstractJVMInstruction> getInstructions() {
+    public List<AbstractJVMInstruction> getInstructions() {
         return instructions;
     }
 
@@ -66,7 +62,7 @@ public abstract class JobDetailsBuilder {
         return instructions.pollFirst();
     }
 
-    public final LinkedList<Object> getStack() {
+    public LinkedList<Object> getStack() {
         return stack;
     }
 
@@ -110,9 +106,6 @@ public abstract class JobDetailsBuilder {
     }
 
     public void setMethodName(String name) {
-        if (name.endsWith("$default") && classExists("kotlin.KotlinVersion")) {
-            throw new IllegalArgumentException("Unsupported lambda", new UnsupportedOperationException("You are (probably) using Kotlin default parameter values which is not supported by JobRunr."));
-        }
         jobDetailsMethodName = name;
     }
 

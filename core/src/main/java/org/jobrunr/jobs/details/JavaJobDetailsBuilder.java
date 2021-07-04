@@ -2,7 +2,6 @@ package org.jobrunr.jobs.details;
 
 import org.jobrunr.jobs.lambdas.IocJobLambda;
 
-import java.lang.invoke.MethodHandleInfo;
 import java.lang.invoke.SerializedLambda;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,31 +19,21 @@ public class JavaJobDetailsBuilder extends JobDetailsBuilder {
     protected static List<Object> initLocalVariables(SerializedLambda serializedLambda, Object[] params) {
         List<Object> result = new ArrayList<>();
         final Class<?>[] paramTypesFromDescriptor = findParamTypesFromDescriptorAsArray(serializedLambda.getImplMethodSignature());
-        final boolean isIoCJobLambda = IocJobLambda.class.getName().equals(toFQClassName(serializedLambda.getFunctionalInterfaceClass()));
         for (int i = 0; i < serializedLambda.getCapturedArgCount(); i++) {
             final Object capturedArg = serializedLambda.getCapturedArg(i);
             result.add(capturedArg);
-            if (isPrimitiveLongOrDouble(serializedLambda.getImplMethodKind(), paramTypesFromDescriptor, i, capturedArg)) { //why: If the local variable at index is of type double or long, it occupies both index and index + 1. See https://docs.oracle.com/javase/specs/jvms/se8/html/jvms-4.html
+            if (isPrimitiveLongOrDouble(paramTypesFromDescriptor, i, capturedArg)) { //why: If the local variable at index is of type double or long, it occupies both index and index + 1. See https://docs.oracle.com/javase/specs/jvms/se8/html/jvms-4.html
                 result.add(null);
             }
         }
         result.addAll(asList(params));
-        if (isIoCJobLambda) {
+        if (IocJobLambda.class.getName().equals(toFQClassName(serializedLambda.getFunctionalInterfaceClass()))) {
             result.add(null); // will be injected by IoC
         }
         return result;
     }
 
-    private static boolean isPrimitiveLongOrDouble(int implMethodKind, Class<?>[] paramTypesFromDescriptor, int captureArgCounter, Object capturedArg) {
-        if (MethodHandleInfo.REF_invokeStatic == implMethodKind) {
-            return isPrimitiveLongOrDouble(paramTypesFromDescriptor[captureArgCounter], capturedArg);
-        } else if (MethodHandleInfo.REF_invokeVirtual == implMethodKind || MethodHandleInfo.REF_invokeSpecial == implMethodKind || MethodHandleInfo.REF_invokeInterface == implMethodKind) {
-            return captureArgCounter > 0 && isPrimitiveLongOrDouble(paramTypesFromDescriptor[captureArgCounter - 1], capturedArg);
-        }
-        return false;
-    }
-
-    private static boolean isPrimitiveLongOrDouble(Class<?> paramTypeFromDescriptor, Object capturedArg) {
-        return paramTypeFromDescriptor.isPrimitive() && (capturedArg instanceof Long || capturedArg instanceof Double);
+    private static boolean isPrimitiveLongOrDouble(Class<?>[] paramTypesFromDescriptor, int i, Object capturedArg) {
+        return i > 1 && paramTypesFromDescriptor[i - 1].isPrimitive() && (capturedArg instanceof Long || capturedArg instanceof Double);
     }
 }
