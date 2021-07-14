@@ -22,7 +22,7 @@ const SucceededNotification = (props) => {
     const [serverStats, setServerStats] = React.useState(serversState.getServers());
     React.useEffect(() => {
         serversState.addListener(setServerStats);
-        return () => serversState.removeListener(setServerStats);
+        return () => serversState.removeListener(this);
     }, [])
 
     const deleteDuration = serverStats[0].deleteSucceededJobsAfter;

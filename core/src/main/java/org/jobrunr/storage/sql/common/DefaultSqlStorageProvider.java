@@ -7,13 +7,11 @@ import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.jobs.states.StateName;
 import org.jobrunr.storage.*;
 import org.jobrunr.storage.sql.SqlStorageProvider;
-import org.jobrunr.storage.sql.common.db.Transaction;
-import org.jobrunr.storage.sql.common.db.dialect.Dialect;
+import org.jobrunr.storage.sql.common.db.Sql;
+import org.jobrunr.storage.sql.common.db.SqlResultSet;
 import org.jobrunr.utils.resilience.RateLimiter;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,29 +29,21 @@ public class DefaultSqlStorageProvider extends AbstractStorageProvider implement
         SKIP_CREATE
     }
 
-    private final DataSource dataSource;
-    private final Dialect dialect;
-    private final String tablePrefix;
-    private final DatabaseOptions databaseOptions;
-    private JobMapper jobMapper;
+    protected final DataSource dataSource;
+    protected final DatabaseOptions databaseOptions;
+    protected JobMapper jobMapper;
 
-    public DefaultSqlStorageProvider(DataSource dataSource, Dialect dialect, DatabaseOptions databaseOptions) {
-        this(dataSource, dialect, databaseOptions, rateLimit().at1Request().per(SECOND));
+    public DefaultSqlStorageProvider(DataSource dataSource) {
+        this(dataSource, CREATE, rateLimit().at1Request().per(SECOND));
     }
 
-    public DefaultSqlStorageProvider(DataSource dataSource, Dialect dialect, String tablePrefix, DatabaseOptions databaseOptions) {
-        this(dataSource, dialect, tablePrefix, databaseOptions, rateLimit().at1Request().per(SECOND));
+    public DefaultSqlStorageProvider(DataSource dataSource, DatabaseOptions databaseOptions) {
+        this(dataSource, databaseOptions, rateLimit().at1Request().per(SECOND));
     }
 
-    public DefaultSqlStorageProvider(DataSource dataSource, Dialect dialect, DatabaseOptions databaseOptions, RateLimiter changeListenerNotificationRateLimit) {
-        this(dataSource, dialect, null, databaseOptions, changeListenerNotificationRateLimit);
-    }
-
-    DefaultSqlStorageProvider(DataSource dataSource, Dialect dialect, String tablePrefix, DatabaseOptions databaseOptions, RateLimiter changeListenerNotificationRateLimit) {
+    DefaultSqlStorageProvider(DataSource dataSource, DatabaseOptions databaseOptions, RateLimiter changeListenerNotificationRateLimit) {
         super(changeListenerNotificationRateLimit);
         this.dataSource = dataSource;
-        this.dialect = dialect;
-        this.tablePrefix = tablePrefix;
         this.databaseOptions = databaseOptions;
         createDBIfNecessary();
     }
@@ -69,7 +59,7 @@ public class DefaultSqlStorageProvider extends AbstractStorageProvider implement
     }
 
     protected DatabaseCreator getDatabaseCreator() {
-        return new DatabaseCreator(dataSource, tablePrefix, getClass());
+        return new DatabaseCreator(dataSource, getClass());
     }
 
     @Override
@@ -79,303 +69,215 @@ public class DefaultSqlStorageProvider extends AbstractStorageProvider implement
 
     @Override
     public void announceBackgroundJobServer(BackgroundJobServerStatus serverStatus) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            backgroundJobServerTable(conn).announce(serverStatus);
-            transaction.commit();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        backgroundJobServerTable().announce(serverStatus);
     }
 
     @Override
     public boolean signalBackgroundJobServerAlive(BackgroundJobServerStatus serverStatus) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final boolean isServerAlive = backgroundJobServerTable(conn).signalServerAlive(serverStatus);
-            transaction.commit();
-            return isServerAlive;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return backgroundJobServerTable().signalServerAlive(serverStatus);
     }
 
     @Override
     public void signalBackgroundJobServerStopped(BackgroundJobServerStatus serverStatus) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            backgroundJobServerTable(conn).signalServerStopped(serverStatus);
-            transaction.commit();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-
+        backgroundJobServerTable().signalServerStopped(serverStatus);
     }
 
     @Override
     public List<BackgroundJobServerStatus> getBackgroundJobServers() {
-        try (final Connection conn = dataSource.getConnection()) {
-            return backgroundJobServerTable(conn).getAll();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return backgroundJobServerTable().getAll();
     }
 
     @Override
     public UUID getLongestRunningBackgroundJobServerId() {
-        try (final Connection conn = dataSource.getConnection()) {
-            return backgroundJobServerTable(conn).getLongestRunningBackgroundJobServerId();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return backgroundJobServerTable().getLongestRunningBackgroundJobServerId();
     }
 
     @Override
     public int removeTimedOutBackgroundJobServers(Instant heartbeatOlderThan) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final int deletedBackgroundJobServers = backgroundJobServerTable(conn).removeAllWithLastHeartbeatOlderThan(heartbeatOlderThan);
-            transaction.commit();
-            return deletedBackgroundJobServers;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return backgroundJobServerTable()
+                .removeAllWithLastHeartbeatOlderThan(heartbeatOlderThan);
     }
 
     @Override
     public void saveMetadata(JobRunrMetadata metadata) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            metadataTable(conn).save(metadata);
-            transaction.commit();
-            notifyMetadataChangeListeners();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        metadataTable().save(metadata);
+        notifyMetadataChangeListeners();
     }
 
     @Override
-    public List<JobRunrMetadata> getMetadata(String name) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return metadataTable(conn).getAll(name);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+    public List<JobRunrMetadata> getMetadata(String key) {
+        return metadataTable().getAll(key);
     }
 
     @Override
-    public JobRunrMetadata getMetadata(String name, String owner) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return metadataTable(conn).get(name, owner);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+    public JobRunrMetadata getMetadata(String key, String owner) {
+        return metadataTable().get(key, owner);
     }
 
     @Override
-    public void deleteMetadata(String name) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final int amountDeleted = metadataTable(conn).deleteByName(name);
-            transaction.commit();
-            notifyMetadataChangeListeners(amountDeleted > 0);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public Job save(Job jobToSave) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final Job savedJob = jobTable(conn).save(jobToSave);
-            transaction.commit();
-            notifyJobStatsOnChangeListeners();
-            return savedJob;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public List<Job> save(List<Job> jobs) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final List<Job> savedJobs = jobTable(conn).save(jobs);
-            transaction.commit();
-            notifyJobStatsOnChangeListenersIf(!jobs.isEmpty());
-            return savedJobs;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+    public void deleteMetadata(String key) {
+        final int amountDeleted = metadataTable().deleteByKey(key);
+        notifyMetadataChangeListeners(amountDeleted > 0);
     }
 
     @Override
     public Job getJobById(UUID id) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn)
-                    .selectJobById(id)
-                    .orElseThrow(() -> new JobNotFoundException(id));
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return jobTable()
+                .selectJobById(id)
+                .orElseThrow(() -> new JobNotFoundException(id));
     }
 
     @Override
-    public List<Job> getScheduledJobs(Instant scheduledBefore, PageRequest pageRequest) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).selectJobsScheduledBefore(scheduledBefore, pageRequest);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public List<Job> getJobs(StateName state, PageRequest pageRequest) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).selectJobsByState(state, pageRequest);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-
-    }
-
-    @Override
-    public List<Job> getJobs(StateName state, Instant updatedBefore, PageRequest pageRequest) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).selectJobsByState(state, updatedBefore, pageRequest);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public Page<Job> getJobPage(StateName state, PageRequest pageRequest) {
-        try (final Connection conn = dataSource.getConnection()) {
-            long count = jobTable(conn).countJobs(state);
-            if (count > 0 && pageRequest.getLimit() > 0) {
-                List<Job> jobs = jobTable(conn).selectJobsByState(state, pageRequest);
-                return new Page<>(count, jobs, pageRequest);
-            }
-            return new Page<>(count, new ArrayList<>(), pageRequest);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+    public Job save(Job jobToSave) {
+        final Job save = jobTable().save(jobToSave);
+        notifyJobStatsOnChangeListeners();
+        return save;
     }
 
     @Override
     public int deletePermanently(UUID id) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final int amountDeleted = jobTable(conn).deletePermanently(id);
-            transaction.commit();
-            notifyJobStatsOnChangeListenersIf(amountDeleted > 0);
-            return amountDeleted;
-        } catch (SQLException e) {
-            throw new StorageException(e);
+        final int amountDeleted = jobTable().deletePermanently(id);
+        notifyJobStatsOnChangeListenersIf(amountDeleted > 0);
+        return amountDeleted;
+    }
+
+    @Override
+    public List<Job> save(List<Job> jobs) {
+        final List<Job> savedJobs = jobTable().save(jobs);
+        notifyJobStatsOnChangeListenersIf(!jobs.isEmpty());
+        return savedJobs;
+    }
+
+    @Override
+    public List<Job> getJobs(StateName state, PageRequest pageRequest) {
+        return jobTable()
+                .selectJobsByState(state, pageRequest);
+    }
+
+    @Override
+    public List<Job> getJobs(StateName state, Instant updatedBefore, PageRequest pageRequest) {
+        return jobTable()
+                .selectJobsByState(state, updatedBefore, pageRequest);
+    }
+
+    @Override
+    public List<Job> getScheduledJobs(Instant scheduledBefore, PageRequest pageRequest) {
+        return jobTable()
+                .selectJobsScheduledBefore(scheduledBefore, pageRequest);
+    }
+
+    @Override
+    public Long countJobs(StateName state) {
+        return jobTable()
+                .countJobs(state);
+    }
+
+    @Override
+    public Page<Job> getJobPage(StateName state, PageRequest pageRequest) {
+        long count = countJobs(state);
+        if (count > 0) {
+            List<Job> jobs = getJobs(state, pageRequest);
+            return new Page<>(count, jobs, pageRequest);
         }
+        return new Page<>(0, new ArrayList<>(), pageRequest);
     }
 
     @Override
     public int deleteJobsPermanently(StateName state, Instant updatedBefore) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final int amountDeleted = jobTable(conn).deleteJobsByStateAndUpdatedBefore(state, updatedBefore);
-            transaction.commit();
-            notifyJobStatsOnChangeListenersIf(amountDeleted > 0);
-            return amountDeleted;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        final int amountDeleted = jobTable().deleteJobsByStateAndUpdatedBefore(state, updatedBefore);
+        notifyJobStatsOnChangeListenersIf(amountDeleted > 0);
+        return amountDeleted;
     }
 
     @Override
     public Set<String> getDistinctJobSignatures(StateName... states) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).getDistinctJobSignatures(states);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return jobTable()
+                .getDistinctJobSignatures(states);
     }
 
     @Override
     public boolean exists(JobDetails jobDetails, StateName... states) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).exists(jobDetails, states);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return jobTable()
+                .exists(jobDetails, states);
     }
 
     @Override
     public boolean recurringJobExists(String recurringJobId, StateName... states) {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobTable(conn).recurringJobExists(recurringJobId, states);
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return jobTable()
+                .recurringJobExists(recurringJobId, states);
     }
 
     @Override
     public RecurringJob saveRecurringJob(RecurringJob recurringJob) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final RecurringJob savedRecurringJob = recurringJobTable(conn).save(recurringJob);
-            transaction.commit();
-            return savedRecurringJob;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
-
+        return recurringJobTable()
+                .save(recurringJob);
     }
 
     @Override
     public List<RecurringJob> getRecurringJobs() {
-        try (final Connection conn = dataSource.getConnection()) {
-            return recurringJobTable(conn).selectAll();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return recurringJobTable()
+                .selectAll();
     }
 
     @Override
     public int deleteRecurringJob(String id) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            final int deletedRecurringJobCount = recurringJobTable(conn).deleteById(id);
-            transaction.commit();
-            return deletedRecurringJobCount;
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        return recurringJobTable()
+                .deleteById(id);
     }
 
     @Override
     public JobStats getJobStats() {
-        try (final Connection conn = dataSource.getConnection()) {
-            return jobStatsView(conn).getJobStats();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        Instant instant = Instant.now();
+        return Sql.forType(JobStats.class)
+                .using(dataSource)
+                .withOrderLimitAndOffset("total ASC", 1, 0)
+                .select("* from jobrunr_jobs_stats")
+                .map(resultSet -> toJobStats(resultSet, instant))
+                .findFirst()
+                .orElse(JobStats.empty()); //why: because oracle returns nothing
     }
 
     @Override
     public void publishTotalAmountOfSucceededJobs(int amount) {
-        try (final Connection conn = dataSource.getConnection(); final Transaction transaction = new Transaction(conn)) {
-            metadataTable(conn).incrementCounter("succeeded-jobs-counter-cluster", amount);
-            transaction.commit();
-        } catch (SQLException e) {
-            throw new StorageException(e);
-        }
+        Sql.withoutType()
+                .using(dataSource)
+                .with("id", "succeeded-jobs-counter-cluster")
+                .with("amount", amount)
+                .update("jobrunr_metadata set value = cast((cast(cast(value as char(10)) as decimal) + :amount) as char(10)) where id = :id");
+        //why the 3 casts: to be compliant with all DB servers
     }
 
-
-    protected JobTable jobTable(Connection connection) {
-        return new JobTable(connection, dialect, tablePrefix, jobMapper);
+    private JobStats toJobStats(SqlResultSet resultSet, Instant instant) {
+        return new JobStats(
+                instant,
+                resultSet.asLong("total"),
+                resultSet.asLong("awaiting"),
+                resultSet.asLong("scheduled"),
+                resultSet.asLong("enqueued"),
+                resultSet.asLong("processing"),
+                resultSet.asLong("failed"),
+                resultSet.asLong("succeeded"),
+                resultSet.asLong("allTimeSucceeded"),
+                resultSet.asLong("deleted"),
+                resultSet.asInt("nbrOfRecurringJobs"),
+                resultSet.asInt("nbrOfBackgroundJobServers")
+        );
     }
 
-    protected RecurringJobTable recurringJobTable(Connection connection) {
-        return new RecurringJobTable(connection, dialect, tablePrefix, jobMapper);
+    protected JobTable jobTable() {
+        return new JobTable(dataSource, jobMapper);
     }
 
-    protected BackgroundJobServerTable backgroundJobServerTable(Connection connection) {
-        return new BackgroundJobServerTable(connection, dialect, tablePrefix);
+    protected RecurringJobTable recurringJobTable() {
+        return new RecurringJobTable(dataSource, jobMapper);
     }
 
-    protected MetadataTable metadataTable(Connection connection) {
-        return new MetadataTable(connection, dialect, tablePrefix);
+    protected BackgroundJobServerTable backgroundJobServerTable() {
+        return new BackgroundJobServerTable(dataSource);
     }
 
-    protected JobStatsView jobStatsView(Connection connection) {
-        return new JobStatsView(connection, dialect, tablePrefix);
+    protected MetadataTable metadataTable() {
+        return new MetadataTable(dataSource);
     }
 
 }

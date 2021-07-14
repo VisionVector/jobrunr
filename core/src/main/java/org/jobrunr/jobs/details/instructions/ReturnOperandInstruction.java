@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class ReturnOperandInstruction extends ZeroOperandInstruction {
 
-    public ReturnOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public ReturnOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

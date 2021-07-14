@@ -10,7 +10,6 @@ import org.jobrunr.jobs.lambdas.JobLambda;
 import org.jobrunr.jobs.lambdas.JobLambdaFromStream;
 import org.jobrunr.stubs.TestService;
 import org.jobrunr.stubs.TestServiceInterface;
-import org.jobrunr.utils.annotations.Because;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -33,6 +32,7 @@ import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.JobRunrAssertions.assertThat;
+import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.toFQResource;
 import static org.jobrunr.utils.StringUtils.substringBeforeLast;
 
 class JobDetailsAsmGeneratorTest {
@@ -57,9 +57,9 @@ class JobDetailsAsmGeneratorTest {
     @Disabled
     void logByteCode() {
         String name = this.getClass().getName();
-        //String location = new File(".").getAbsolutePath() + "/build/classes/java/test/" + toFQResource(name) + ".class";
+        String location = new File(".").getAbsolutePath() + "/build/classes/java/test/" + toFQResource(name) + ".class";
 
-        String location = "/home/ronald/Projects/Personal/JobRunr/jobrunr/jobrunr-kotlin-15-support/build/classes/kotlin/test/org/jobrunr/jobs/details/JobDetailsAsmGeneratorForKotlinTest$testMethodReferenceJobLambdaInSameClass$jobDetails$1.class";
+        //String location = "/home/ronald/Projects/Personal/JobRunr/jobrunr/jobrunr-kotlin-support/build/classes/kotlin/test/org/jobrunr/jobs/details/JobDetailsAsmGeneratorForKotlinTest$testMethodReferenceJobLambdaInSameClass$jobDetails$1.class";
         assertThatCode(() -> Textifier.main(new String[]{location})).doesNotThrowAnyException();
     }
 
@@ -630,141 +630,6 @@ class JobDetailsAsmGeneratorTest {
     }
 
     @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/158")
-    void testIocJobLambdaWithPrimitiveWrappers_LOAD() {
-        for (int i = 0; i < 3; i++) {
-            final Boolean finalB = i % 2 == 0;
-            final Integer finalI = i;
-            final Long finalL = 5L + i;
-            final Float finalF = 3.3F + i;
-            final Double finalD = 2.3D + i;
-            IocJobLambda<TestService> iocJobLambda = (x) -> x.doWork(finalB, finalI, finalL, finalF, finalD);
-            JobDetails jobDetails = jobDetailsGenerator.toJobDetails(iocJobLambda);
-            assertThat(jobDetails)
-                    .hasClass(TestService.class)
-                    .hasMethodName("doWork")
-                    .hasArgs(i % 2 == 0, finalI, 5L + i, 3.3F + i, 2.3D + i);
-        }
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testJobLambdaWithPrimitiveParametersAndWrappersInMethod_LOAD() {
-        long id = 1L;
-        long env = 2L;
-        String param = "test";
-
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(() -> testService.jobRunBatchWrappers(id, env, param, TestUtils.getCurrentLogin()));
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchWrappers")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testIoCJobLambdaWithPrimitiveParametersAndWrappersInMethod_LOAD() {
-        long id = 1L;
-        long env = 2L;
-        String param = "test";
-
-        IocJobLambda<TestService> iocJobLambda = (x) -> x.jobRunBatchWrappers(id, env, param, TestUtils.getCurrentLogin());
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(iocJobLambda);
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchWrappers")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testJobLambdaWithPrimitiveParametersAndPrimitivesInMethod_LOAD() {
-        long id = 1L;
-        long env = 2L;
-        String param = "test";
-
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(() -> testService.jobRunBatchPrimitives(id, env, param, TestUtils.getCurrentLogin()));
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchPrimitives")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testIoCJobLambdaWithPrimitiveParametersAndPrimitivesInMethod_LOAD() {
-        long id = 1L;
-        long env = 2L;
-        String param = "test";
-
-        IocJobLambda<TestService> iocJobLambda = (x) -> x.jobRunBatchPrimitives(id, env, param, TestUtils.getCurrentLogin());
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(iocJobLambda);
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchPrimitives")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testJobLambdaWithCombinationParametersAndPrimitivesInMethod_LOAD() {
-        long id = 1L;
-        Long env = 2L;
-        String param = "test";
-
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(() -> testService.jobRunBatchPrimitives(id, env, param, TestUtils.getCurrentLogin()));
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchPrimitives")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testIoCJobLambdaWithCombinationParametersAndPrimitivesInMethod_LOAD() {
-        long id = 1L;
-        Long env = 2L;
-        String param = "test";
-
-        IocJobLambda<TestService> iocJobLambda = (x) -> x.jobRunBatchPrimitives(id, env, param, TestUtils.getCurrentLogin());
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(iocJobLambda);
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchPrimitives")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testJobLambdaWithCombinationParametersAndWrappersInMethod_LOAD() {
-        long id = 1L;
-        Long env = 2L;
-        String param = "test";
-
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(() -> testService.jobRunBatchWrappers(id, env, param, TestUtils.getCurrentLogin()));
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchWrappers")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
-    @Because("https://github.com/jobrunr/jobrunr/issues/165")
-    void testIoCJobLambdaWithCombinationParametersAndWrappersInMethod_LOAD() {
-        long id = 1L;
-        Long env = 2L;
-        String param = "test";
-
-        IocJobLambda<TestService> iocJobLambda = (x) -> x.jobRunBatchPrimitives(id, env, param, TestUtils.getCurrentLogin());
-        final JobDetails jobDetails = jobDetailsGenerator.toJobDetails(iocJobLambda);
-        assertThat(jobDetails)
-                .hasClass(TestService.class)
-                .hasMethodName("jobRunBatchPrimitives")
-                .hasArgs(1L, 2L, "test", "Some string");
-    }
-
-    @Test
     void testIocJobLambdaWithUnsupportedPrimitiveTypes() {
         IocJobLambda<TestService> iocJobLambda = (x) -> x.doWork((byte) 0x3, (short) 2, 'c');
         assertThatThrownBy(() -> jobDetailsGenerator.toJobDetails(iocJobLambda))
@@ -845,12 +710,5 @@ class JobDetailsAsmGeneratorTest {
 
     public void doWorkWithUUID(UUID uuid) {
         System.out.println("Doing some work... " + uuid);
-    }
-
-    public static class TestUtils {
-
-        public static String getCurrentLogin() {
-            return "Some string";
-        }
     }
 }

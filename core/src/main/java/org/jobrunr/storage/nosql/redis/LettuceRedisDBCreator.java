@@ -9,10 +9,10 @@ import org.jobrunr.storage.nosql.redis.migrations.LettuceRedisMigration;
 
 public class LettuceRedisDBCreator extends NoSqlDatabaseCreator<LettuceRedisMigration> {
 
-    private final GenericObjectPool<StatefulRedisConnection<String, String>> pool;
+    private final GenericObjectPool<StatefulRedisConnection> pool;
     private final String keyPrefix;
 
-    public LettuceRedisDBCreator(NoSqlStorageProvider noSqlStorageProvider, GenericObjectPool<StatefulRedisConnection<String, String>> pool, String keyPrefix) {
+    public LettuceRedisDBCreator(NoSqlStorageProvider noSqlStorageProvider, GenericObjectPool<StatefulRedisConnection> pool, String keyPrefix) {
         super(noSqlStorageProvider);
         this.pool = pool;
         this.keyPrefix = keyPrefix;
@@ -31,7 +31,7 @@ public class LettuceRedisDBCreator extends NoSqlDatabaseCreator<LettuceRedisMigr
 
     @Override
     protected void runMigration(LettuceRedisMigration noSqlMigration) throws Exception {
-        try (StatefulRedisConnection<String, String> connection = getConnection()) {
+        try (StatefulRedisConnection connection = getConnection()) {
             noSqlMigration.runMigration(connection, keyPrefix);
         }
     }
@@ -41,9 +41,9 @@ public class LettuceRedisDBCreator extends NoSqlDatabaseCreator<LettuceRedisMigr
         return true;
     }
 
-    protected StatefulRedisConnection<String, String> getConnection() {
+    protected StatefulRedisConnection getConnection() {
         try {
-            StatefulRedisConnection<String, String> statefulRedisConnection = pool.borrowObject();
+            StatefulRedisConnection statefulRedisConnection = pool.borrowObject();
             statefulRedisConnection.setAutoFlushCommands(true);
             return statefulRedisConnection;
         } catch (Exception e) {

@@ -17,30 +17,24 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static java.util.Comparator.comparing;
-import static org.jobrunr.utils.StringUtils.isNullOrEmpty;
-import static org.jobrunr.utils.StringUtils.substringAfterLast;
 
 public class DatabaseCreator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseCreator.class);
-    private static final String DEFAULT_PREFIX = "jobrunr_";
-    private static final String[] JOBRUNR_TABLES = new String[]{"jobrunr_jobs", "jobrunr_recurring_jobs", "jobrunr_backgroundjobservers", "jobrunr_metadata"};
 
     private final ConnectionProvider connectionProvider;
-    private final TablePrefixStatementUpdater tablePrefixStatementUpdater;
     private final DatabaseMigrationsProvider databaseMigrationsProvider;
 
     public static void main(String[] args) {
         String url = args[0];
         String userName = args[1];
         String password = args[2];
-        String tablePrefix = args.length >= 4 ? args[3] : null;
 
         try {
             System.out.println("==========================================================");
             System.out.println("================== JobRunr Table Creator =================");
             System.out.println("==========================================================");
-            new DatabaseCreator(() -> DriverManager.getConnection(url, userName, password), tablePrefix, new SqlStorageProviderFactory().getStorageProviderClassByJdbcUrl(url)).runMigrations();
+            new DatabaseCreator(() -> DriverManager.getConnection(url, userName, password), new SqlStorageProviderFactory().getStorageProviderClassByJdbcUrl(url)).runMigrations();
             System.out.println("Successfully created all tables!");
         } catch (Exception e) {
             System.out.println("An error occurred: ");
@@ -52,24 +46,15 @@ public class DatabaseCreator {
     }
 
     protected DatabaseCreator(DataSource dataSource) {
-        this(dataSource, null, null);
-    }
-
-    protected DatabaseCreator(DataSource dataSource, String tablePrefix) {
-        this(dataSource, tablePrefix, null);
+        this(dataSource, null);
     }
 
     public DatabaseCreator(DataSource dataSource, Class<? extends SqlStorageProvider> sqlStorageProviderClass) {
-        this(dataSource::getConnection, null, sqlStorageProviderClass);
+        this(dataSource::getConnection, sqlStorageProviderClass);
     }
 
-    public DatabaseCreator(DataSource dataSource, String tablePrefix, Class<? extends SqlStorageProvider> sqlStorageProviderClass) {
-        this(dataSource::getConnection, tablePrefix, sqlStorageProviderClass);
-    }
-
-    public DatabaseCreator(ConnectionProvider connectionProvider, String tablePrefix, Class<? extends SqlStorageProvider> sqlStorageProviderClass) {
+    public DatabaseCreator(ConnectionProvider connectionProvider, Class<? extends SqlStorageProvider> sqlStorageProviderClass) {
         this.connectionProvider = connectionProvider;
-        this.tablePrefixStatementUpdater = getStatementUpdater(tablePrefix, connectionProvider);
         this.databaseMigrationsProvider = new DatabaseMigrationsProvider(sqlStorageProviderClass);
     }
 
@@ -82,11 +67,12 @@ public class DatabaseCreator {
     }
 
     public void validateTables() {
+        String[] tables = {"jobrunr_jobs", "jobrunr_recurring_jobs", "jobrunr_backgroundjobservers", "jobrunr_metadata"};
         try (final Connection conn = getConnection();
              final Transaction tran = new Transaction(conn, false);
              final Statement pSt = conn.createStatement()) {
-            for (String table : JOBRUNR_TABLES) {
-                try (ResultSet rs = pSt.executeQuery("select count(*) from " + tablePrefixStatementUpdater.getFQTableName(table))) {
+            for (String table : tables) {
+                try (ResultSet rs = pSt.executeQuery("select count(*) from " + table)) {
                     if (rs.next()) {
                         int count = rs.getInt(1);
                     }
@@ -124,13 +110,13 @@ public class DatabaseCreator {
         final String sql = migration.getMigrationSql();
         for (String statement : sql.split(";")) {
             try (final Statement stmt = connection.createStatement()) {
-                stmt.execute(tablePrefixStatementUpdater.updateStatement(statement).trim());
+                stmt.execute(statement);
             }
         }
     }
 
     protected void updateMigrationsTable(Connection connection, SqlMigration migration) throws SQLException {
-        try (PreparedStatement pSt = connection.prepareStatement("insert into " + tablePrefixStatementUpdater.getFQTableName("jobrunr_migrations") + " values (?, ?, ?)")) {
+        try (PreparedStatement pSt = connection.prepareStatement("insert into jobrunr_migrations values (?, ?, ?)")) {
             pSt.setString(1, UUID.randomUUID().toString());
             pSt.setString(2, migration.getFileName());
             pSt.setString(3, LocalDateTime.now().toString());
@@ -145,7 +131,7 @@ public class DatabaseCreator {
     protected boolean isMigrationApplied(SqlMigration migration) {
         try (final Connection conn = getConnection();
              final Transaction tran = new Transaction(conn, false);
-             final PreparedStatement pSt = conn.prepareStatement("select count(*) from " + tablePrefixStatementUpdater.getFQTableName("jobrunr_migrations") + " where script = ?")) {
+             final PreparedStatement pSt = conn.prepareStatement("select count(*) from jobrunr_migrations where script = ?")) {
             boolean result = false;
             pSt.setString(1, migration.getFileName());
             try (ResultSet rs = pSt.executeQuery()) {
@@ -175,105 +161,4 @@ public class DatabaseCreator {
 
     }
 
-
-    private TablePrefixStatementUpdater getStatementUpdater(String tablePrefix, ConnectionProvider connectionProvider) {
-        try {
-            if (isNullOrEmpty(tablePrefix)) {
-                return new NoOpTablePrefixStatementUpdater();
-            } else {
-                final String databaseProductName = connectionProvider.getConnection().getMetaData().getDatabaseProductName();
-                if ("Oracle".equals(databaseProductName) || databaseProductName.startsWith("DB2")) {
-                    return new OracleAndDB2TablePrefixStatementUpdater(tablePrefix);
-                } else {
-                    return new AnsiDatabaseTablePrefixStatementUpdater(tablePrefix);
-                }
-            }
-        } catch (SQLException e) {
-            throw JobRunrException.shouldNotHappenException(e);
-        }
-    }
-
-    private interface TablePrefixStatementUpdater {
-
-        String updateStatement(String statement);
-
-        String getFQTableName(String tableName);
-
-    }
-
-    private static class NoOpTablePrefixStatementUpdater implements TablePrefixStatementUpdater {
-
-        @Override
-        public String updateStatement(String statement) {
-            return statement;
-        }
-
-        @Override
-        public String getFQTableName(String tableName) {
-            return tableName;
-        }
-
-
-    }
-
-    private static class OracleAndDB2TablePrefixStatementUpdater implements TablePrefixStatementUpdater {
-
-        private final String tablePrefix;
-
-        public OracleAndDB2TablePrefixStatementUpdater(String tablePrefix) {
-            this.tablePrefix = tablePrefix;
-        }
-
-        @Override
-        public String updateStatement(String statement) {
-            return statement.replace(DEFAULT_PREFIX, tablePrefix + DEFAULT_PREFIX);
-        }
-
-        @Override
-        public String getFQTableName(String tableName) {
-            return tablePrefix + tableName;
-        }
-    }
-
-    private static class AnsiDatabaseTablePrefixStatementUpdater implements TablePrefixStatementUpdater {
-
-        private final String tablePrefix;
-        private final String indexPrefix;
-
-        public AnsiDatabaseTablePrefixStatementUpdater(String tablePrefix) {
-            this.tablePrefix = tablePrefix;
-            this.indexPrefix = getIndexPrefix(tablePrefix);
-        }
-
-        @Override
-        public String updateStatement(String statement) {
-            if (isCreateIndex(statement)) {
-                return updateStatementWithSchemaNameForCreateIndexStatement(statement);
-            }
-            return updateStatementWithSchemaNameForOtherStatements(statement);
-        }
-
-        @Override
-        public String getFQTableName(String tableName) {
-            return tablePrefix + tableName;
-        }
-
-        private boolean isCreateIndex(String statement) {
-            return statement.contains("CREATE INDEX ");
-        }
-
-        private String updateStatementWithSchemaNameForCreateIndexStatement(String statement) {
-            return statement
-                    .replace("CREATE INDEX jobrunr_", "CREATE INDEX " + indexPrefix + DEFAULT_PREFIX)
-                    .replace("ON jobrunr_", "ON " + tablePrefix + DEFAULT_PREFIX);
-        }
-
-        private String updateStatementWithSchemaNameForOtherStatements(String statement) {
-            return statement.replace(DEFAULT_PREFIX, tablePrefix + DEFAULT_PREFIX);
-        }
-
-        private String getIndexPrefix(String tablePrefix) {
-            return substringAfterLast(tablePrefix, ".");
-        }
-    }
 }

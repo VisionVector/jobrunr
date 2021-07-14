@@ -2,7 +2,6 @@ package org.jobrunr.storage.sql.mariadb;
 
 import org.apache.tomcat.jdbc.pool.DataSource;
 import org.junit.jupiter.api.AfterAll;
-import org.mariadb.jdbc.Driver;
 
 class TomcatJdbcPoolMariaDbStorageProviderTest extends AbstractMariaDbStorageProviderTest {
 
@@ -12,7 +11,6 @@ class TomcatJdbcPoolMariaDbStorageProviderTest extends AbstractMariaDbStoragePro
     protected DataSource getDataSource() {
         if (dataSource == null) {
             dataSource = new DataSource();
-            dataSource.setDriverClassName(Driver.class.getName());
             dataSource.setUrl(sqlContainer.getJdbcUrl() + "?rewriteBatchedStatements=true");
             dataSource.setUsername(sqlContainer.getUsername());
             dataSource.setPassword(sqlContainer.getPassword());

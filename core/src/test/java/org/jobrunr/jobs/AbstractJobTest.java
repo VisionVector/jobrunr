@@ -14,19 +14,18 @@ class AbstractJobTest {
 
     @Test
     void increaseVersion() {
-        Job job = anEnqueuedJob().build();
-        assertThat(job.getVersion()).isZero();
+        Job job = anEnqueuedJob().withId().build();
 
-        assertThat(job.increaseVersion()).isEqualTo(1);
+        assertThat(job.increaseVersion()).isZero();
         assertThat(job.getVersion()).isEqualTo(1);
 
-        assertThat(job.increaseVersion()).isEqualTo(2);
+        assertThat(job.increaseVersion()).isEqualTo(1);
         assertThat(job.getVersion()).isEqualTo(2);
     }
 
     @Test
     void whileLockedJobCannotBeLockedForOtherSaveAction() {
-        Job job = anEnqueuedJob().build();
+        Job job = anEnqueuedJob().withId().build();
         final AtomicBoolean atomicBoolean = new AtomicBoolean();
 
         final Lock lock = job.lock();

@@ -20,7 +20,7 @@ public abstract class NoSqlDatabaseCreator<T> {
         this(noSqlStorageProvider.getClass());
     }
 
-    protected NoSqlDatabaseCreator(Class<? extends NoSqlStorageProvider> noSqlStorageProviderClass) {
+    public NoSqlDatabaseCreator(Class<? extends NoSqlStorageProvider> noSqlStorageProviderClass) {
         this.databaseMigrationsProvider = new NoSqlDatabaseMigrationsProvider(noSqlStorageProviderClass);
     }
 

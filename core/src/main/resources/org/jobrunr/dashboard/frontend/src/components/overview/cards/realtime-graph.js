@@ -15,7 +15,7 @@ const RealtimeGraph = () => {
     const [stats, setStats] = React.useState(statsState.getStats());
     React.useEffect(() => {
         statsState.addListener(setStats);
-        return () => statsState.removeListener(setStats);
+        return () => statsState.removeListener(this);
     }, [])
 
     const [graphState] = useState({

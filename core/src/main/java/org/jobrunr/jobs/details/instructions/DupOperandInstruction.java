@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class DupOperandInstruction extends ZeroOperandInstruction {
 
-    public DupOperandInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public DupOperandInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

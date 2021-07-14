@@ -1,12 +1,12 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public abstract class VisitTypeInstruction extends AbstractJVMInstruction {
 
     protected String type;
 
-    protected VisitTypeInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public VisitTypeInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

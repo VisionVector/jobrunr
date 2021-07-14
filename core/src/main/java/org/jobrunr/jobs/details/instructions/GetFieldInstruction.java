@@ -1,12 +1,12 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.getObjectViaField;
 
 public class GetFieldInstruction extends VisitFieldInstruction {
 
-    public GetFieldInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public GetFieldInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

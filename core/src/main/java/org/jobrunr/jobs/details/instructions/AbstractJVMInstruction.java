@@ -1,14 +1,14 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public abstract class AbstractJVMInstruction {
 
-    public static final Object DO_NOT_PUT_ON_STACK = new Object();
+    public static Object DO_NOT_PUT_ON_STACK = new Object();
 
-    protected final JobDetailsBuilder jobDetailsBuilder;
+    protected final JobDetailsFinderContext jobDetailsBuilder;
 
-    protected AbstractJVMInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    protected AbstractJVMInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         this.jobDetailsBuilder = jobDetailsBuilder;
     }
 

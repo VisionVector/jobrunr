@@ -48,7 +48,7 @@ public class SevereExceptionManager {
                 .withEmptyLine()
                 .withSubTitle("Exception")
                 .withException(e)
-                .asMarkDown();
+                .AsMarkDown();
 
         return new JobRunrMetadata(SevereJobRunrException.class.getSimpleName(), id, diagnosticsInfo);
     }

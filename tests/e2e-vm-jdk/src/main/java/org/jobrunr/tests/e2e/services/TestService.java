@@ -1,13 +1,15 @@
 package org.jobrunr.tests.e2e.services;
 
+import java.util.UUID;
+
 public class TestService {
 
     public void doWork() {
         System.out.println("This is a test service");
     }
 
-    public void doWork(Work work) {
-        System.out.println("This is a test service " + work.getSomeId() + "; " + work.getSomeString() + "; " + work.getSomeInt() + "; " + work.getSomeLong());
+    public void doWork(UUID id) {
+        System.out.println("This is a test service " + id.toString());
     }
 
 }

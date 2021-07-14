@@ -1,6 +1,6 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,7 +16,7 @@ public abstract class VisitMethodInstruction extends AbstractJVMInstruction {
     protected String descriptor;
     protected boolean isInterface;
 
-    protected VisitMethodInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public VisitMethodInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
@@ -36,7 +36,7 @@ public abstract class VisitMethodInstruction extends AbstractJVMInstruction {
         LinkedList<Class<?>> paramTypes = new LinkedList<>(Arrays.asList(paramTypesAsArray));
         List<Object> result = new ArrayList<>();
         while (!paramTypes.isEmpty()) {
-            Class<?> paramType = paramTypes.pollLast();
+            Class<?> paramType = paramTypes.pollLast();// not interested in this
             result.add(0, autobox(jobDetailsBuilder.getStack().pollLast(), paramType));
         }
         return result;

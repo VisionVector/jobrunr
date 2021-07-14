@@ -115,7 +115,7 @@ public class DiagnosticsBuilder {
         return this;
     }
 
-    public String asMarkDown() {
+    public String AsMarkDown() {
         StringBuilder result = new StringBuilder();
         diagnosticsItems.forEach(diagnosticsItem -> result.append(diagnosticsItem.toMarkdown()));
         return result.toString();

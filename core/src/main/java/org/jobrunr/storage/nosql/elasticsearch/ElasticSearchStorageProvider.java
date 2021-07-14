@@ -324,9 +324,10 @@ public class ElasticSearchStorageProvider extends AbstractStorageProvider implem
 
             BulkRequest bulkRequest = new BulkRequest(jobIndexName()).setRefreshPolicy(IMMEDIATE);
             jobs.stream()
+                    .peek(AbstractJob::increaseVersion)
                     .map(job -> new IndexRequest().id(job.getId().toString())
                             .versionType(VersionType.EXTERNAL)
-                            .version(job.increaseVersion())
+                            .version(job.getVersion())
                             .source(elasticSearchDocumentMapper.toXContentBuilder(job)))
                     .forEach(bulkRequest::add);
 
@@ -376,6 +377,15 @@ public class ElasticSearchStorageProvider extends AbstractStorageProvider implem
     }
 
     @Override
+    public Long countJobs(StateName state) {
+        try {
+            return countJobs(boolQuery().must(matchQuery(Jobs.FIELD_STATE, state)));
+        } catch (IOException e) {
+            throw new StorageException(e);
+        }
+    }
+
+    @Override
     public List<Job> getJobs(StateName state, PageRequest pageRequest) {
         try {
             BoolQueryBuilder stateQuery = boolQuery().must(matchQuery(Jobs.FIELD_STATE, state));
@@ -390,16 +400,12 @@ public class ElasticSearchStorageProvider extends AbstractStorageProvider implem
 
     @Override
     public Page<Job> getJobPage(StateName state, PageRequest pageRequest) {
-        try {
-            long count = countJobs(boolQuery().must(matchQuery(Jobs.FIELD_STATE, state)));
-            if (count > 0) {
-                List<Job> jobs = getJobs(state, pageRequest);
-                return new Page<>(count, jobs, pageRequest);
-            }
-            return new Page<>(0, new ArrayList<>(), pageRequest);
-        } catch (IOException e) {
-            throw new StorageException(e);
+        Long count = countJobs(state);
+        if (count > 0) {
+            List<Job> jobs = getJobs(state, pageRequest);
+            return new Page<>(count, jobs, pageRequest);
         }
+        return new Page<>(0, new ArrayList<>(), pageRequest);
     }
 
     @Override

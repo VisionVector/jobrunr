@@ -1,10 +1,10 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public class StoreVariableInstruction extends VisitLocalVariableInstruction {
 
-    public StoreVariableInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public StoreVariableInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 

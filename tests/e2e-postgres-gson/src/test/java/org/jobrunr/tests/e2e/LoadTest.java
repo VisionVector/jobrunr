@@ -1,6 +1,5 @@
 package org.jobrunr.tests.e2e;
 
-import org.jobrunr.JobRunrAssertions;
 import org.jobrunr.configuration.JobRunr;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.storage.StorageProvider;
@@ -18,12 +17,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import static java.util.concurrent.TimeUnit.HOURS;
-import static java.util.concurrent.TimeUnit.MINUTES;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.awaitility.Durations.ONE_MINUTE;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJobThatTakesLong;
 import static org.jobrunr.jobs.states.StateName.ENQUEUED;
 import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
@@ -65,8 +65,10 @@ public class LoadTest {
                 Thread.sleep(1000L);
             }
 
-            await().atMost(1, HOURS).untilAsserted(() -> JobRunrAssertions.assertThat(jobStorageProvider).hasJobs(ENQUEUED, 0));
-            await().atMost(1, MINUTES).untilAsserted(() -> JobRunrAssertions.assertThat(jobStorageProvider).hasJobs(SUCCEEDED, amountOfWork));
+            await()
+                    .atMost(1, TimeUnit.HOURS)
+                    .untilAsserted(() -> assertThat(jobStorageProvider.countJobs(ENQUEUED)).isEqualTo(0L));
+            await().atMost(ONE_MINUTE).untilAsserted(() -> assertThat(jobStorageProvider.countJobs(SUCCEEDED)).isEqualTo(amountOfWork));
         }
         System.out.println("Time taken to process " + amountOfWork + " jobs with " + amountOfServers + " servers: " + stopwatch.duration().getSeconds() + " s");
     }

@@ -1,6 +1,6 @@
 package org.jobrunr.jobs.details.instructions;
 
-import org.jobrunr.jobs.details.JobDetailsBuilder;
+import org.jobrunr.jobs.details.JobDetailsFinderContext;
 
 public abstract class VisitFieldInstruction extends AbstractJVMInstruction {
 
@@ -8,7 +8,7 @@ public abstract class VisitFieldInstruction extends AbstractJVMInstruction {
     protected String name;
     protected String descriptor;
 
-    protected VisitFieldInstruction(JobDetailsBuilder jobDetailsBuilder) {
+    public VisitFieldInstruction(JobDetailsFinderContext jobDetailsBuilder) {
         super(jobDetailsBuilder);
     }
 
