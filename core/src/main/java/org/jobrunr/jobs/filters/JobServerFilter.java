@@ -8,8 +8,8 @@ import org.jobrunr.jobs.Job;
  */
 public interface JobServerFilter extends JobFilter {
 
-    default void onProcessing(Job job) {}
+    void onProcessing(Job job);
 
-    default void onProcessed(Job job) {}
+    void onProcessed(Job job);
 
 }
