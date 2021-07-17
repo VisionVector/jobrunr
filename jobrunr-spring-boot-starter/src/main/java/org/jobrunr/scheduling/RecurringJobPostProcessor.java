@@ -4,11 +4,8 @@ import org.jobrunr.annotations.Recurring;
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.scheduling.cron.CronExpression;
 import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.context.EmbeddedValueResolverAware;
 import org.springframework.util.ReflectionUtils;
-import org.springframework.util.StringValueResolver;
 
 import java.lang.reflect.Method;
 import java.time.ZoneId;
@@ -16,14 +13,13 @@ import java.util.ArrayList;
 
 import static org.jobrunr.utils.StringUtils.isNullOrEmpty;
 
-public class RecurringJobPostProcessor implements BeanPostProcessor, EmbeddedValueResolverAware, InitializingBean {
+public class RecurringJobPostProcessor implements BeanPostProcessor {
 
-    private final JobScheduler jobScheduler;
-    private StringValueResolver embeddedValueResolver;
-    private RecurringJobFinderMethodCallback recurringJobFinderMethodCallback;
+    private final RecurringJobFinderMethodCallback recurringJobFinderMethodCallback;
 
     public RecurringJobPostProcessor(JobScheduler jobScheduler) {
-        this.jobScheduler = jobScheduler;
+        this.recurringJobFinderMethodCallback = new RecurringJobFinderMethodCallback(jobScheduler);
+
     }
 
     @Override
@@ -32,24 +28,12 @@ public class RecurringJobPostProcessor implements BeanPostProcessor, EmbeddedVal
         return bean;
     }
 
-    @Override
-    public void setEmbeddedValueResolver(StringValueResolver resolver) {
-        this.embeddedValueResolver = resolver;
-    }
-
-    @Override
-    public void afterPropertiesSet() {
-        this.recurringJobFinderMethodCallback = new RecurringJobFinderMethodCallback(jobScheduler, embeddedValueResolver);
-    }
-
     private static class RecurringJobFinderMethodCallback implements ReflectionUtils.MethodCallback {
 
         private final JobScheduler jobScheduler;
-        private final StringValueResolver embeddedValueResolver;
 
-        public RecurringJobFinderMethodCallback(JobScheduler jobScheduler, StringValueResolver resolver) {
+        public RecurringJobFinderMethodCallback(JobScheduler jobScheduler) {
             this.jobScheduler = jobScheduler;
-            this.embeddedValueResolver = resolver;
         }
 
         @Override
@@ -71,8 +55,7 @@ public class RecurringJobPostProcessor implements BeanPostProcessor, EmbeddedVal
         }
 
         private String getId(Recurring recurringAnnotation) {
-            String id = resolveStringValue(recurringAnnotation.id());
-            return isNullOrEmpty(id) ? null : id;
+            return isNullOrEmpty(recurringAnnotation.id()) ? null : recurringAnnotation.id();
         }
 
         private JobDetails getJobDetails(Method method) {
@@ -85,20 +68,11 @@ public class RecurringJobPostProcessor implements BeanPostProcessor, EmbeddedVal
         }
 
         private CronExpression getCronExpression(Recurring recurringAnnotation) {
-            String cron = resolveStringValue(recurringAnnotation.cron());
-            return CronExpression.create(cron);
+            return CronExpression.create(recurringAnnotation.cron());
         }
 
         private ZoneId getZoneId(Recurring recurringAnnotation) {
-            String zoneId = resolveStringValue(recurringAnnotation.zoneId());
-            return isNullOrEmpty(zoneId) ? ZoneId.systemDefault() : ZoneId.of(zoneId);
-        }
-
-        private String resolveStringValue(String value) {
-            if (embeddedValueResolver != null && value != null) {
-                value = embeddedValueResolver.resolveStringValue(value);
-            }
-            return value;
+            return isNullOrEmpty(recurringAnnotation.zoneId()) ? ZoneId.systemDefault() : ZoneId.of(recurringAnnotation.zoneId());
         }
     }
 }
