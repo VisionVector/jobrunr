@@ -13,9 +13,9 @@ public class SqLiteStorageProvider extends DefaultSqlStorageProvider {
         this(dataSource, DatabaseOptions.CREATE);
     }
 
-    public SqLiteStorageProvider(DataSource dataSource, String tablePrefix) {
+    public SqLiteStorageProvider(DataSource dataSource, String schemaName) {
         this(dataSource, DatabaseOptions.CREATE);
-        if (isNotNullOrEmpty(tablePrefix)) {
+        if (isNotNullOrEmpty(schemaName)) {
             throw new IllegalArgumentException("SqLite does not support schema's.");
         }
     }
@@ -24,9 +24,9 @@ public class SqLiteStorageProvider extends DefaultSqlStorageProvider {
         super(dataSource, new AnsiDialect(), databaseOptions);
     }
 
-    public SqLiteStorageProvider(DataSource dataSource, String tablePrefix, DatabaseOptions databaseOptions) {
+    public SqLiteStorageProvider(DataSource dataSource, String schemaName, DatabaseOptions databaseOptions) {
         super(dataSource, new AnsiDialect(), databaseOptions);
-        if (isNotNullOrEmpty(tablePrefix)) {
+        if (isNotNullOrEmpty(schemaName)) {
             throw new IllegalArgumentException("SqLite does not support schema's.");
         }
     }
