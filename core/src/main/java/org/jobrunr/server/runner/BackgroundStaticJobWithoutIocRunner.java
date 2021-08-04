@@ -1,17 +1,19 @@
 package org.jobrunr.server.runner;
 
+import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.JobDetails;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Optional;
 
 public class BackgroundStaticJobWithoutIocRunner extends AbstractBackgroundJobRunner {
 
     @Override
     public boolean supports(Job job) {
         JobDetails jobDetails = job.getJobDetails();
-        return jobDetails.hasStaticFieldName();
+        return jobDetails.getStaticFieldName().isPresent();
     }
 
     @Override
@@ -35,8 +37,11 @@ public class BackgroundStaticJobWithoutIocRunner extends AbstractBackgroundJobRu
         }
 
         private Field getStaticFieldOfJobToPerformClass(Class<?> jobContainingStaticFieldClass) throws NoSuchFieldException {
-            String staticFieldName = jobDetails.getStaticFieldName();
-            return jobContainingStaticFieldClass.getDeclaredField(staticFieldName);
+            Optional<String> staticFieldName = jobDetails.getStaticFieldName();
+            if (staticFieldName.isPresent()) {
+                return jobContainingStaticFieldClass.getDeclaredField(staticFieldName.get());
+            }
+            throw JobRunrException.shouldNotHappenException("Expected a Job using a static field but it was not present");
         }
     }
 }
