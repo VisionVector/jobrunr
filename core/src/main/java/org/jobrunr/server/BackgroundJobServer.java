@@ -29,7 +29,6 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
 
 import static java.lang.Integer.compare;
 import static java.util.Arrays.asList;
@@ -52,11 +51,11 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     private final WorkDistributionStrategy workDistributionStrategy;
     private final ServerZooKeeper serverZooKeeper;
     private final JobZooKeeper jobZooKeeper;
-    private final BackgroundJobServerLifecycleLock lifecycleLock;
     private volatile Instant firstHeartbeat;
     private volatile boolean isRunning;
     private volatile Boolean isMaster;
-    private volatile ScheduledThreadPoolExecutor zookeeperThreadPool;
+
+    private ScheduledThreadPoolExecutor zookeeperThreadPool;
     private JobRunrExecutor jobExecutor;
 
     public BackgroundJobServer(StorageProvider storageProvider, JsonMapper jsonMapper) {
@@ -81,66 +80,55 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         this.workDistributionStrategy = createWorkDistributionStrategy(configuration);
         this.serverZooKeeper = createServerZooKeeper();
         this.jobZooKeeper = createJobZooKeeper();
-        this.lifecycleLock = new BackgroundJobServerLifecycleLock();
     }
 
     public UUID getId() {
         return backgroundJobServerId;
     }
 
-    public void start() {
+    public synchronized void start() {
         start(true);
     }
 
-    public void start(boolean guard) {
+    public synchronized void start(boolean guard) {
         if (guard) {
             if (isStarted()) return;
-            try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-                firstHeartbeat = Instant.now();
-                isRunning = true;
-                startZooKeepers();
-                startWorkers();
-                runStartupTasks();
-            }
+            firstHeartbeat = Instant.now();
+            isRunning = true;
+            startZooKeepers();
+            startWorkers();
+            runStartupTasks();
         }
     }
 
-    public void pauseProcessing() {
+    public synchronized void pauseProcessing() {
         if (isStopped()) throw new IllegalStateException("First start the BackgroundJobServer before pausing");
         if (isPaused()) return;
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            isRunning = false;
-            stopWorkers();
-            LOGGER.info("Paused job processing");
-        }
+        isRunning = false;
+        stopWorkers();
+        LOGGER.info("Paused job processing");
     }
 
-    public void resumeProcessing() {
+    public synchronized void resumeProcessing() {
         if (isStopped()) throw new IllegalStateException("First start the BackgroundJobServer before resuming");
         if (isProcessing()) return;
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            startWorkers();
-            isRunning = true;
-            LOGGER.info("Resumed job processing");
-        }
+        startWorkers();
+        isRunning = true;
+        LOGGER.info("Resumed job processing");
     }
 
-    public void stop() {
+    public synchronized void stop() {
         if (isStopped()) return;
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            isMaster = null;
-            stopWorkers();
-            stopZooKeepers();
-            isRunning = false;
-            firstHeartbeat = null;
-            LOGGER.info("BackgroundJobServer and BackgroundJobPerformers stopped");
-        }
+        isMaster = null;
+        stopWorkers();
+        stopZooKeepers();
+        isRunning = false;
+        firstHeartbeat = null;
+        LOGGER.info("BackgroundJobServer and BackgroundJobPerformers stopped");
     }
 
     public boolean isAnnounced() {
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return isMaster != null;
-        }
+        return isMaster != null;
     }
 
     public boolean isUnAnnounced() {
@@ -151,9 +139,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         return isAnnounced() && isMaster;
     }
 
-    void setIsMaster(Boolean isMaster) {
-        if (isStopped()) return;
-
+    synchronized void setIsMaster(Boolean isMaster) {
         this.isMaster = isMaster;
         if (isMaster != null) {
             LOGGER.info("JobRunr BackgroundJobServer ({}) and {} BackgroundJobPerformers started successfully", getId(), workDistributionStrategy.getWorkerCount());
@@ -163,9 +149,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     public boolean isRunning() {
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return isRunning;
-        }
+        return isRunning;
     }
 
     public BackgroundJobServerStatus getServerStatus() {
@@ -225,9 +209,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     boolean isStopped() {
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return zookeeperThreadPool == null;
-        }
+        return zookeeperThreadPool == null;
     }
 
     boolean isPaused() {
@@ -235,17 +217,13 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     boolean isProcessing() {
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return isRunning;
-        }
+        return isRunning;
     }
 
     private void startZooKeepers() {
         zookeeperThreadPool = new ScheduledThreadPoolJobRunrExecutor(2, "backgroundjob-zookeeper-pool");
-        // why fixedDelay: in case of long stop-the-world garbage collections, the zookeeper tasks will queue up
-        // and all will be launched one after another
-        zookeeperThreadPool.scheduleWithFixedDelay(serverZooKeeper, 0, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
-        zookeeperThreadPool.scheduleWithFixedDelay(jobZooKeeper, 1, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
+        zookeeperThreadPool.scheduleAtFixedRate(serverZooKeeper, 0, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
+        zookeeperThreadPool.scheduleAtFixedRate(jobZooKeeper, 1, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
     }
 
     private void stopZooKeepers() {
@@ -313,24 +291,5 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
                 .sorted((a, b) -> compare(b.getPriority(), a.getPriority()))
                 .findFirst()
                 .orElse(new ScheduledThreadPoolJobRunrExecutor(workDistributionStrategy.getWorkerCount(), "backgroundjob-worker-pool"));
-    }
-
-    private class BackgroundJobServerLifecycleLock implements AutoCloseable {
-        private final ReentrantLock reentrantLock = new ReentrantLock();
-
-        public BackgroundJobServerLifecycleLock lock() {
-            if (reentrantLock.isHeldByCurrentThread()) return this;
-
-//            System.out.println("LifecycleLock trylock");
-            reentrantLock.lock();
-//            System.out.println("LifecycleLock locked");
-            return this;
-        }
-
-        @Override
-        public void close() {
-            reentrantLock.unlock();
-//            System.out.println("LifecycleLock unlocked");
-        }
     }
 }

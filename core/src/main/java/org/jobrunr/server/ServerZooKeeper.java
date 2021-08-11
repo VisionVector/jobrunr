@@ -31,8 +31,6 @@ public class ServerZooKeeper implements Runnable {
 
     @Override
     public void run() {
-        if (backgroundJobServer.isStopped()) return;
-
         try {
             if (backgroundJobServer.isUnAnnounced()) {
                 announceBackgroundJobServer();
@@ -41,7 +39,7 @@ public class ServerZooKeeper implements Runnable {
             }
         } catch (Exception shouldNotHappen) {
             LOGGER.error("An unrecoverable error occurred. Shutting server down...", shouldNotHappen);
-            if (masterId == null) backgroundJobServer.setIsMaster(null);
+            backgroundJobServer.setIsMaster(null);
             new Thread(this::stopServer).start();
         }
     }

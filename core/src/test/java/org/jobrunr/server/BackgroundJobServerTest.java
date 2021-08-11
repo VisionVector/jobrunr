@@ -158,8 +158,8 @@ class BackgroundJobServerTest {
         assertThat(backgroundJobServer.isUnAnnounced()).isTrue();
         assertThat(backgroundJobServer.isStarted()).isTrue();
         assertThat(backgroundJobServer.isRunning()).isTrue();
-        await().until(() -> backgroundJobServer.isStopped());
         Mockito.reset(storageProvider);
+        await().until(() -> backgroundJobServer.isStopped());
 
         // INITIAL -> START
         assertThatCode(() -> backgroundJobServer.start()).doesNotThrowAnyException();
