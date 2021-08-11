@@ -1,21 +1,13 @@
 package org.jobrunr.utils;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 public class GCUtils {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(GCUtils.class);
-
     public static void simulateStopTheWorldGC(long howLongInMillis) {
-        LOGGER.info("Starting simulation stop the world GC for {} sec", TimeUnit.MILLISECONDS.toSeconds(howLongInMillis));
-        new MemoryExhauster(howLongInMillis - 500).start();
+        new MemoryExhauster(howLongInMillis).start();
         callFullGCFor(howLongInMillis);
-        LOGGER.info("Ended simulation stop the world GC for {} sec", TimeUnit.MILLISECONDS.toSeconds(howLongInMillis));
     }
 
     private static void callFullGCFor(long millis) {
@@ -45,7 +37,6 @@ public class GCUtils {
          * This method tries to allocate maximum available memory in runtime,
          * and is catching an OutOfMemoryError.
          */
-        @SuppressWarnings("ModifiedButNotUsed")
         public static void tryToAllocateAllAvailableMemory() {
             try {
                 final List<Object[]> allocations = new ArrayList<>();
@@ -55,7 +46,7 @@ public class GCUtils {
                     allocations.add(part);
                 }
             } catch (OutOfMemoryError e) {
-                LOGGER.debug("Out of memory exception happened", e);
+                System.out.println("catch expected exception: " + e.getMessage());
             }
         }
     }
