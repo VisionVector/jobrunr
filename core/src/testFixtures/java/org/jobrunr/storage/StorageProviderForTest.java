@@ -17,15 +17,10 @@ import static org.jobrunr.storage.PageRequest.ascOnUpdatedAt;
 
 public class StorageProviderForTest implements StorageProvider {
 
-    private final StorageProvider storageProvider;
+    private StorageProvider storageProvider;
 
     public StorageProviderForTest(StorageProvider storageProvider) {
         this.storageProvider = storageProvider;
-    }
-
-    @Override
-    public String getName() {
-        return storageProvider.getName();
     }
 
     @Override
