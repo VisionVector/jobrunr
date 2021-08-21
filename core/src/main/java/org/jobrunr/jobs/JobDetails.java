@@ -10,14 +10,12 @@ import static java.util.Collections.unmodifiableList;
 
 public class JobDetails {
 
-    private final String className;
-    private final String staticFieldName;
-    private final String methodName;
-    private final ArrayList<JobParameter> jobParameters;
-    private Boolean cacheable;
+    private String className;
+    private String staticFieldName;
+    private String methodName;
+    private ArrayList<JobParameter> jobParameters;
 
     private JobDetails() {
-        this(null, null, null, null);
         // used for deserialization
     }
 
@@ -25,7 +23,7 @@ public class JobDetails {
         this.className = className;
         this.staticFieldName = staticFieldName;
         this.methodName = methodName;
-        this.jobParameters = jobParameters != null ? new ArrayList<>(jobParameters) : new ArrayList<>();
+        this.jobParameters = new ArrayList<>(jobParameters);
     }
 
     public String getClassName() {
@@ -55,13 +53,5 @@ public class JobDetails {
         return jobParameters.stream()
                 .map(JobParameter::getObject)
                 .toArray();
-    }
-
-    public Boolean getCacheable() {
-        return cacheable;
-    }
-
-    public void setCacheable(Boolean cacheable) {
-        this.cacheable = cacheable;
     }
 }
