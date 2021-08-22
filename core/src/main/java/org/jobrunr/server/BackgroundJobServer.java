@@ -159,7 +159,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
 
         this.isMaster = isMaster;
         if (isMaster != null) {
-            LOGGER.info("JobRunr BackgroundJobServer ({}) and {} BackgroundJobPerformers started successfully", getId(), workDistributionStrategy.getWorkerCount());
+            LOGGER.info("JobRunr BackgroundJobServer ({}) using {} and {} BackgroundJobPerformers started successfully", getId(), storageProvider.getName(), workDistributionStrategy.getWorkerCount());
         } else {
             LOGGER.error("JobRunr BackgroundJobServer failed to start");
         }
@@ -294,6 +294,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         executorService.shutdown();
         try {
             if (!executorService.awaitTermination(10, TimeUnit.SECONDS)) {
+                LOGGER.info("JobRunr BackgroundJobServer shutdown requested - waiting for jobs to finish (at most 10 seconds)");
                 executorService.shutdownNow();
             }
         } catch (InterruptedException e) {
@@ -322,7 +323,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
                 .orElse(new ScheduledThreadPoolJobRunrExecutor(workDistributionStrategy.getWorkerCount(), "backgroundjob-worker-pool"));
     }
 
-    private class BackgroundJobServerLifecycleLock implements AutoCloseable {
+    private static class BackgroundJobServerLifecycleLock implements AutoCloseable {
         private final ReentrantLock reentrantLock = new ReentrantLock();
 
         public BackgroundJobServerLifecycleLock lock() {
