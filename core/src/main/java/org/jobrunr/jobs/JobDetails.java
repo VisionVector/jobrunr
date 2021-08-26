@@ -4,20 +4,18 @@ import org.jobrunr.utils.reflection.ReflectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static java.util.Collections.unmodifiableList;
-import static org.jobrunr.utils.CollectionUtils.asArrayList;
 
 public class JobDetails {
 
-    private final String className;
-    private final String staticFieldName;
-    private final String methodName;
-    private final ArrayList<JobParameter> jobParameters;
-    private Boolean cacheable;
+    private String className;
+    private String staticFieldName;
+    private String methodName;
+    private ArrayList<JobParameter> jobParameters;
 
     private JobDetails() {
-        this(null, null, null, null);
         // used for deserialization
     }
 
@@ -25,19 +23,15 @@ public class JobDetails {
         this.className = className;
         this.staticFieldName = staticFieldName;
         this.methodName = methodName;
-        this.jobParameters = asArrayList(jobParameters);
+        this.jobParameters = new ArrayList<>(jobParameters);
     }
 
     public String getClassName() {
         return className;
     }
 
-    public String getStaticFieldName() {
-        return staticFieldName;
-    }
-
-    public boolean hasStaticFieldName() {
-        return staticFieldName != null;
+    public Optional<String> getStaticFieldName() {
+        return Optional.ofNullable(staticFieldName);
     }
 
     public String getMethodName() {
@@ -59,13 +53,5 @@ public class JobDetails {
         return jobParameters.stream()
                 .map(JobParameter::getObject)
                 .toArray();
-    }
-
-    public Boolean getCacheable() {
-        return cacheable;
-    }
-
-    public void setCacheable(Boolean cacheable) {
-        this.cacheable = cacheable;
     }
 }

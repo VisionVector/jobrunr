@@ -63,9 +63,8 @@ public class JobScheduler {
         this(storageProvider, new JobDetailsAsmGenerator(), jobFilters);
     }
 
-    public JobScheduler(StorageProvider storageProvider, JobDetailsGenerator jobDetailsGenerator, List<JobFilter> jobFilters) {
-        if (storageProvider == null) throw new IllegalArgumentException("A JobStorageProvider is required to use the JobScheduler. Please see the documentation on how to setup a JobStorageProvider.");
-        if (jobDetailsGenerator == null) throw new IllegalArgumentException("A JobDetailsGenerator is required to use the JobScheduler.");
+    JobScheduler(StorageProvider storageProvider, JobDetailsGenerator jobDetailsGenerator, List<JobFilter> jobFilters) {
+        if (storageProvider == null) throw new IllegalArgumentException("A JobStorageProvider is required to use the JobScheduler. Please see the documentation on how to setup a JobStorageProvider");
         this.storageProvider = storageProvider;
         this.jobDetailsGenerator = jobDetailsGenerator;
         this.jobFilterUtils = new JobFilterUtils(new JobDefaultFilters(jobFilters));

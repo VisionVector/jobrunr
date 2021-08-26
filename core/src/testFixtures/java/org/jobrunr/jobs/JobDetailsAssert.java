@@ -4,7 +4,6 @@ import org.assertj.core.api.AbstractAssert;
 import org.assertj.core.api.Assertions;
 import org.jobrunr.jobs.context.JobContext;
 
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -18,16 +17,6 @@ public class JobDetailsAssert extends AbstractAssert<JobDetailsAssert, JobDetail
         return new JobDetailsAssert(jobDetails);
     }
 
-    public JobDetailsAssert isCacheable() {
-        Assertions.assertThat(actual.getCacheable()).isTrue();
-        return this;
-    }
-
-    public JobDetailsAssert isCacheable(Function<JobDetails, Boolean> condition) {
-        Assertions.assertThat(actual.getCacheable()).isEqualTo(condition.apply(actual));
-        return this;
-    }
-
     public JobDetailsAssert hasClass(Class<?> clazz) {
         hasClassName(clazz.getName());
         return this;
@@ -39,7 +28,7 @@ public class JobDetailsAssert extends AbstractAssert<JobDetailsAssert, JobDetail
     }
 
     public JobDetailsAssert hasStaticFieldName(String staticFieldName) {
-        Assertions.assertThat(actual.getStaticFieldName()).isEqualTo(staticFieldName);
+        Assertions.assertThat(actual.getStaticFieldName()).hasValue(staticFieldName);
         return this;
     }
 

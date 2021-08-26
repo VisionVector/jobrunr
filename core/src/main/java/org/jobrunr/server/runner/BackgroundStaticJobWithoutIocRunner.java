@@ -1,34 +1,47 @@
 package org.jobrunr.server.runner;
 
+import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.JobDetails;
 
-import java.lang.reflect.Modifier;
-
-import static org.jobrunr.utils.JobUtils.getJobMethod;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Optional;
 
 public class BackgroundStaticJobWithoutIocRunner extends AbstractBackgroundJobRunner {
 
     @Override
     public boolean supports(Job job) {
         JobDetails jobDetails = job.getJobDetails();
-        return !jobDetails.hasStaticFieldName() && Modifier.isStatic(getJobMethod(jobDetails).getModifiers());
+        return jobDetails.getStaticFieldName().isPresent();
     }
 
     @Override
     protected BackgroundJobWorker getBackgroundJobWorker(Job job) {
-        return new StaticBackgroundJobWorker(job);
+        return new StaticFieldBackgroundJobWorker(job);
     }
 
-    protected static class StaticBackgroundJobWorker extends BackgroundJobWorker {
+    protected static class StaticFieldBackgroundJobWorker extends BackgroundJobWorker {
 
-        public StaticBackgroundJobWorker(Job job) {
+        public StaticFieldBackgroundJobWorker(Job job) {
             super(job);
         }
 
         @Override
-        protected Object getJobToPerform(Class<?> jobToPerformClass) {
-            return null;
+        public void run() throws Exception {
+            Class<?> jobContainingStaticFieldClass = getJobToPerformClass();
+            Field jobField = getStaticFieldOfJobToPerformClass(jobContainingStaticFieldClass);
+            Class<?> jobToPerformClass = jobField.getType();
+            Method methodToPerform = getJobMethodToPerform(jobToPerformClass);
+            invokeJobMethod(jobField.get(null), methodToPerform);
+        }
+
+        private Field getStaticFieldOfJobToPerformClass(Class<?> jobContainingStaticFieldClass) throws NoSuchFieldException {
+            Optional<String> staticFieldName = jobDetails.getStaticFieldName();
+            if (staticFieldName.isPresent()) {
+                return jobContainingStaticFieldClass.getDeclaredField(staticFieldName.get());
+            }
+            throw JobRunrException.shouldNotHappenException("Expected a Job using a static field but it was not present");
         }
     }
 }

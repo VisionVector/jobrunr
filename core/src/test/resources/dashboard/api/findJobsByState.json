@@ -7,7 +7,6 @@
       "@class": "${json-unit.ignore-element}",
       "id": "${json-unit.ignore}",
       "jobDetails": {
-        "cacheable": true,
         "className": "java.lang.System",
         "jobParameters": [
           {

@@ -20,12 +20,12 @@ class VersionRetrieverTest {
 
     @Test
     void gsonVersion() {
-        assertThat(VersionRetriever.getVersion(Gson.class)).isEqualTo("2.8.8");
+        assertThat(VersionRetriever.getVersion(Gson.class)).isEqualTo("2.8.7");
     }
 
     @Test
     void jacksonVersion() {
-        assertThat(VersionRetriever.getVersion(ObjectMapper.class)).isEqualTo("2.12.4");
+        assertThat(VersionRetriever.getVersion(ObjectMapper.class)).isEqualTo("2.12.3");
     }
 
 }
