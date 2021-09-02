@@ -1,6 +1,5 @@
 package org.jobrunr.jobs.states;
 
-import static org.jobrunr.jobs.states.StateName.AWAITING;
 import static org.jobrunr.jobs.states.StateName.DELETED;
 import static org.jobrunr.jobs.states.StateName.ENQUEUED;
 import static org.jobrunr.jobs.states.StateName.FAILED;
@@ -20,8 +19,6 @@ public class AllowedJobStateStateChanges {
 
     public static boolean isAllowedStateChange(StateName from, StateName to) {
         switch (from) {
-            case AWAITING:
-                return to == AWAITING || to == SCHEDULED || to == ENQUEUED || to == DELETED;
             case SCHEDULED:
                 return to != PROCESSING;
             case ENQUEUED:
