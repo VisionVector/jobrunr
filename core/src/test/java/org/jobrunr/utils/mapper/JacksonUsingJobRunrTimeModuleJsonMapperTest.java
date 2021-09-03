@@ -24,7 +24,7 @@ public class JacksonUsingJobRunrTimeModuleJsonMapperTest extends AbstractJsonMap
     @Test
     void testSerializeAndDeserializeEnqueuedJobWithLocalDateTimeJobParameter() {
         assertThatThrownBy(super::testSerializeAndDeserializeEnqueuedJobWithLocalDateTimeJobParameter)
-                .isInstanceOf(JobParameterJsonMapperException.class)
+                .isInstanceOf(JobRunrException.class)
                 .hasCauseInstanceOf(InvalidDefinitionException.class);
     }
 }
