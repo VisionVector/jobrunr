@@ -26,8 +26,8 @@ import java.util.Arrays;
 
 import static org.jobrunr.utils.resilience.RateLimiter.Builder.rateLimit;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.internal.util.reflection.Whitebox.setInternalState;
 
 public abstract class AbstractMongoDBStorageProviderTest extends StorageProviderTest {
@@ -37,12 +37,8 @@ public abstract class AbstractMongoDBStorageProviderTest extends StorageProvider
     protected abstract GenericContainer getMongoContainer();
 
     @Override
-    protected void cleanup(int testMethodIndex) {
-        cleanup(MongoDBStorageProvider.DEFAULT_DB_NAME);
-    }
-
-    protected void cleanup(String dbName) {
-        MongoDatabase jobrunrDb = mongoClient().getDatabase(dbName);
+    protected void cleanup() {
+        MongoDatabase jobrunrDb = mongoClient().getDatabase(MongoDBStorageProvider.DEFAULT_DB_NAME);
 
         jobrunrDb
                 .listCollectionNames()
@@ -69,7 +65,7 @@ public abstract class AbstractMongoDBStorageProviderTest extends StorageProvider
         mongoClient = null;
     }
 
-    protected MongoClient mongoClient() {
+    private MongoClient mongoClient() {
         GenericContainer mongoContainer = getMongoContainer();
         if (mongoClient == null) {
             CodecRegistry codecRegistry = CodecRegistries.fromRegistries(
@@ -78,7 +74,7 @@ public abstract class AbstractMongoDBStorageProviderTest extends StorageProvider
             );
             mongoClient = MongoClients.create(
                     MongoClientSettings.builder()
-                            .applyToClusterSettings(builder -> builder.hosts(Arrays.asList(new ServerAddress(mongoContainer.getHost(), mongoContainer.getMappedPort(27017)))))
+                            .applyToClusterSettings(builder -> builder.hosts(Arrays.asList(new ServerAddress(mongoContainer.getContainerIpAddress(), mongoContainer.getMappedPort(27017)))))
                             .codecRegistry(codecRegistry)
                             .build());
 
@@ -96,8 +92,8 @@ public abstract class AbstractMongoDBStorageProviderTest extends StorageProvider
         protected void makeStorageProviderThrowException(StorageProvider storageProvider) {
             MongoCollection mockedJobCollection = mock(MongoCollection.class);
             MongoException mongoException = mock(MongoException.class);
-            lenient().when(mockedJobCollection.updateOne(any(), (Bson) any())).thenThrow(mongoException);
-            lenient().when(mockedJobCollection.bulkWrite(any())).thenThrow(mongoException);
+            when(mockedJobCollection.updateOne(any(), (Bson) any())).thenThrow(mongoException);
+            when(mockedJobCollection.bulkWrite(any())).thenThrow(mongoException);
             setInternalState(storageProvider, "jobCollection", mockedJobCollection);
         }
     }

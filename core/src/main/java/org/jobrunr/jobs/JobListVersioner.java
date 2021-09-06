@@ -3,6 +3,7 @@ package org.jobrunr.jobs;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
@@ -21,12 +22,12 @@ public class JobListVersioner implements AutoCloseable {
     }
 
     public void validateJobs() {
-        if (jobVersioners.get(0).isNewJob()) {
-            if (!jobVersioners.stream().allMatch(JobVersioner::isNewJob)) {
+        if(jobVersioners.get(0).isNewJob()) {
+            if(! jobVersioners.stream().allMatch(JobVersioner::isNewJob)) {
                 throw new IllegalArgumentException("All jobs must be either new (with id == null) or existing (with id != null)");
             }
         } else {
-            if (jobVersioners.stream().anyMatch(JobVersioner::isNewJob)) {
+            if(jobVersioners.stream().anyMatch(JobVersioner::isNewJob)) {
                 throw new IllegalArgumentException("All jobs must be either new (with id == null) or existing (with id != null)");
             }
         }
