@@ -90,9 +90,17 @@ public class RecurringJobPostProcessor implements BeanPostProcessor, EmbeddedVal
         }
 
         private JobDetails getJobDetails(Method method) {
-            final JobDetails jobDetails = new JobDetails(method.getDeclaringClass().getName(), null, method.getName(), new ArrayList<>());
-            jobDetails.setCacheable(true);
-            return jobDetails;
+            return new JobDetails(
+                    method.getDeclaringClass().getName(),
+                    null,
+                    method.getName(),
+                    new ArrayList<>()
+            );
+        }
+
+        private CronExpression getCronExpression(Recurring recurringAnnotation) {
+            String cron = resolveStringValue(recurringAnnotation.cron());
+            return CronExpression.create(cron);
         }
 
         private ZoneId getZoneId(Recurring recurringAnnotation) {
