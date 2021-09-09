@@ -19,17 +19,13 @@ import static org.jobrunr.storage.nosql.mongo.MongoDBStorageProvider.toMongoId;
 public class MongoDBCreator extends NoSqlDatabaseCreator<MongoMigration> {
 
     private final MongoDatabase jobrunrDatabase;
-    private final MongoCollectionPrefixProcessor collectionPrefixProcessor;
 
     private final MongoCollection<Document> migrationCollection;
 
-    public MongoDBCreator(MongoClient mongoClient, String dbName, MongoCollectionPrefixProcessor collectionPrefixProcessor) {
+    public MongoDBCreator(MongoClient mongoClient, String dbName) {
         super(MongoDBStorageProvider.class);
         this.jobrunrDatabase = mongoClient.getDatabase(dbName);
-        this.collectionPrefixProcessor = collectionPrefixProcessor;
-        this.migrationCollection = jobrunrDatabase.getCollection(
-                this.collectionPrefixProcessor.applyCollectionPrefix(Migrations.NAME)
-        );
+        this.migrationCollection = jobrunrDatabase.getCollection(Migrations.NAME);
     }
 
     @Override
@@ -40,7 +36,7 @@ public class MongoDBCreator extends NoSqlDatabaseCreator<MongoMigration> {
 
     @Override
     protected void runMigration(MongoMigration noSqlMigration) {
-        noSqlMigration.runMigration(jobrunrDatabase, collectionPrefixProcessor);
+        noSqlMigration.runMigration(jobrunrDatabase);
     }
 
     @Override
