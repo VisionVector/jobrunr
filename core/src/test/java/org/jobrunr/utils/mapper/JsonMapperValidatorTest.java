@@ -3,16 +3,15 @@ package org.jobrunr.utils.mapper;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import jakarta.json.bind.JsonbConfig;
 import org.jobrunr.utils.mapper.gson.GsonJsonMapper;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
 import org.jobrunr.utils.mapper.jsonb.JsonbJsonMapper;
 import org.junit.jupiter.api.Test;
 
+import javax.json.bind.JsonbConfig;
 import java.text.SimpleDateFormat;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -23,7 +22,7 @@ public class JsonMapperValidatorTest {
 
     @Test
     void testInvalidJacksonJsonMapperNoJavaTimeModule() {
-        assertThatThrownBy(() -> validateJsonMapper(new InvalidJacksonJsonMapper(new ObjectMapper().registerModule(new Jdk8Module()))))
+        assertThatThrownBy(() -> validateJsonMapper(new InvalidJacksonJsonMapper(new ObjectMapper())))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("The JsonMapper you provided cannot be used as it deserializes jobs in an incorrect way.");
         //.hasRootCauseMessage("Java 8 date/time type `java.time.Instant` not supported by default: add Module \"com.fasterxml.jackson.datatype:jackson-datatype-jsr310\" to enable handling (through reference chain: org.jobrunr.jobs.Job[\"jobStates\"]->java.util.Collections$UnmodifiableRandomAccessList[0]->org.jobrunr.jobs.states.ProcessingState[\"createdAt\"])");
@@ -31,7 +30,7 @@ public class JsonMapperValidatorTest {
 
     @Test
     void testInvalidJacksonJsonMapperNoISO8601TimeFormat() {
-        assertThatThrownBy(() -> validateJsonMapper(new InvalidJacksonJsonMapper(new ObjectMapper().registerModule(new Jdk8Module()).registerModule(new JavaTimeModule()))))
+        assertThatThrownBy(() -> validateJsonMapper(new InvalidJacksonJsonMapper(new ObjectMapper().registerModule(new JavaTimeModule()))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("The JsonMapper you provided cannot be used as it deserializes jobs in an incorrect way.")
                 .hasRootCauseMessage("Timestamps are wrongly formatted for JobRunr. They should be in ISO8601 format.");
@@ -40,7 +39,6 @@ public class JsonMapperValidatorTest {
     @Test
     void testInvalidJacksonJsonMapperPropertiesInsteadOfFields() {
         assertThatThrownBy(() -> validateJsonMapper(new InvalidJacksonJsonMapper(new ObjectMapper()
-                        .registerModule(new Jdk8Module())
                         .registerModule(new JavaTimeModule())
                         .setDateFormat(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ"))
                 ))
@@ -49,6 +47,7 @@ public class JsonMapperValidatorTest {
                 .hasMessage("The JsonMapper you provided cannot be used as it deserializes jobs in an incorrect way.")
                 .hasRootCauseMessage("Job Serialization should use fields and not getters/setters.");
     }
+
 
     @Test
     void testInvalidJacksonJsonMapperNoPolymorphism() {
@@ -70,7 +69,8 @@ public class JsonMapperValidatorTest {
                 ))
         )
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The JsonMapper you provided cannot be used as it deserializes jobs in an incorrect way.");
+                .hasMessage("The JsonMapper you provided cannot be used as it deserializes jobs in an incorrect way.")
+                .hasRootCauseMessage("Timestamps are wrongly formatted for JobRunr. They should be in ISO8601 format.");
     }
 
     @Test
@@ -96,7 +96,7 @@ public class JsonMapperValidatorTest {
         assertThatCode(() -> validateJsonMapper(new JsonbJsonMapper())).doesNotThrowAnyException();
     }
 
-    public static class InvalidJacksonJsonMapper extends JacksonJsonMapper {
+    public class InvalidJacksonJsonMapper extends JacksonJsonMapper {
 
         public InvalidJacksonJsonMapper(ObjectMapper objectMapper) {
             super(objectMapper);
@@ -108,7 +108,7 @@ public class JsonMapperValidatorTest {
         }
     }
 
-    public static class InvalidGsonJsonMapper extends GsonJsonMapper {
+    public class InvalidGsonJsonMapper extends GsonJsonMapper {
 
         public InvalidGsonJsonMapper(Gson gson) {
             super(gson);
@@ -120,7 +120,7 @@ public class JsonMapperValidatorTest {
         }
     }
 
-    public static class InvalidJsonbJsonMapper extends JsonbJsonMapper {
+    public class InvalidJsonbJsonMapper extends JsonbJsonMapper {
 
         public InvalidJsonbJsonMapper(JsonbConfig config) {
             super(config);
