@@ -1,7 +1,7 @@
 package org.jobrunr.server.concurrent;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.server.JobSteward;
+import org.jobrunr.server.JobZooKeeper;
 import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,18 +31,18 @@ class UseStorageProviderJobConcurrentJobModificationResolverTest {
     private UseStorageProviderJobConcurrentJobModificationResolver concurrentJobModificationResolver;
 
     @Mock
-    private JobSteward jobSteward;
+    private JobZooKeeper jobZooKeeper;
 
     @BeforeEach
     void setUp() {
-        concurrentJobModificationResolver = new UseStorageProviderJobConcurrentJobModificationResolver(jobSteward);
+        concurrentJobModificationResolver = new UseStorageProviderJobConcurrentJobModificationResolver(jobZooKeeper);
     }
 
     @ParameterizedTest
     @MethodSource("getJobsInDifferentStates")
     void concurrentStateChangeFromSucceededFailedOrScheduledToDeletedIsAllowed(Job localJob, Job storageProviderJob) {
         final Thread jobThread = mock(Thread.class);
-        lenient().when(jobSteward.getThreadProcessingJob(localJob)).thenReturn(jobThread);
+        lenient().when(jobZooKeeper.getThreadProcessingJob(localJob)).thenReturn(jobThread);
 
         concurrentJobModificationResolver.resolve(new ConcurrentJobModificationException(localJob));
 
