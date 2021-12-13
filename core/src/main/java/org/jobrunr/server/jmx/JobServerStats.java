@@ -1,5 +1,6 @@
 package org.jobrunr.server.jmx;
 
+import javax.management.JMException;
 import javax.management.MBeanServer;
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
@@ -73,7 +74,7 @@ public class JobServerStats {
         try {
             final Object attribute = platformMBeanServer.getAttribute(operatingSystemMXBean.getObjectName(), name);
             return cast(attribute);
-        } catch (Throwable ex) {
+        } catch (JMException | NullPointerException ex) {
             return cast(-1);
         }
     }
