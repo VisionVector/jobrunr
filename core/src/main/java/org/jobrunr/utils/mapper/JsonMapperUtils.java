@@ -1,20 +1,12 @@
 package org.jobrunr.utils.mapper;
 
-import java.util.Arrays;
-
-import static java.util.Arrays.stream;
-
 public class JsonMapperUtils {
 
     private JsonMapperUtils() {
     }
 
     public static String getActualClassName(String methodClassName, String actualClassName) {
-        return getActualClassName(methodClassName, actualClassName, "java.", "sun.", "com.sun.");
-    }
-
-    public static String getActualClassName(String methodClassName, String actualClassName, String... classNamesThatShouldReturnTheMethodClassName) {
-        if (actualClassName == null || stream(classNamesThatShouldReturnTheMethodClassName).anyMatch(actualClassName::startsWith))
+        if (actualClassName == null || actualClassName.startsWith("java.") || actualClassName.startsWith("sun.") || actualClassName.startsWith("com.sun"))
             return methodClassName;
         return actualClassName;
     }
