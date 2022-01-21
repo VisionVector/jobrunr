@@ -16,7 +16,6 @@
     ]
   },
   "id": "anId",
-  "scheduleExpression": "0 0 * * *",
-  "zoneId": "${json-unit.ignore}",
-  "createdAt": "${json-unit.ignore}"
+  "cronExpression": "0 0 * * *",
+  "zoneId": "${json-unit.ignore}"
 }
