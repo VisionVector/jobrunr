@@ -20,8 +20,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
@@ -58,8 +60,6 @@ import static org.jobrunr.storage.PageRequest.ascOnUpdatedAt;
  * Must be public as used as a background job
  */
 public class BackgroundJobByJobLambdaTest {
-
-    private static Logger LOGGER = LoggerFactory.getLogger(BackgroundJobByJobLambdaTest.class);
 
     private TestService testService;
     private StorageProviderForTest storageProvider;
@@ -274,8 +274,8 @@ public class BackgroundJobByJobLambdaTest {
     }
 
     @Test
-    void testRecurringJob() {
-        BackgroundJob.scheduleRecurrently(Cron.minutely(), () -> testService.doWork(5));
+    void testRecurringCronJob() {
+        BackgroundJob.scheduleRecurrently(Cron.every15seconds(), () -> testService.doWork(5));
         await().atMost(65, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
 
         final Job job = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
@@ -283,18 +283,36 @@ public class BackgroundJobByJobLambdaTest {
     }
 
     @Test
-    void testRecurringJobWithId() {
-        BackgroundJob.scheduleRecurrently("theId", Cron.minutely(), () -> testService.doWork(5));
-        await().atMost(65, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
+    void testRecurringCronJobWithId() {
+        BackgroundJob.scheduleRecurrently("theId", Cron.every15seconds(), () -> testService.doWork(5));
+        await().atMost(25, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
 
         final Job job = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
         assertThat(storageProvider.getJobById(job.getId())).hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED);
     }
 
     @Test
-    void testRecurringJobWithIdAndTimezone() {
-        BackgroundJob.scheduleRecurrently("theId", Cron.minutely(), systemDefault(), () -> testService.doWork(5));
-        await().atMost(65, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
+    void testRecurringCronJobWithIdAndTimezone() {
+        BackgroundJob.scheduleRecurrently("theId", Cron.every15seconds(), systemDefault(), () -> testService.doWork(5));
+        await().atMost(25, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
+
+        final Job job = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
+        assertThat(storageProvider.getJobById(job.getId())).hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED);
+    }
+
+    @Test
+    void testRecurringIntervalJob() {
+        BackgroundJob.scheduleRecurrently(Duration.ofSeconds(5), () -> testService.doWork(5));
+        await().atMost(15, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
+
+        final Job job = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
+        assertThat(storageProvider.getJobById(job.getId())).hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED);
+    }
+
+    @Test
+    void testRecurringIntervalJobWithId() {
+        BackgroundJob.scheduleRecurrently("theId", Duration.ofSeconds(5), () -> testService.doWork(5));
+        await().atMost(15, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
 
         final Job job = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
         assertThat(storageProvider.getJobById(job.getId())).hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED);
@@ -302,9 +320,9 @@ public class BackgroundJobByJobLambdaTest {
 
     @Test
     void test2RecurringJobsWithSameMethodSignatureShouldBothBeRun() {
-        BackgroundJob.scheduleRecurrently("recurring-job-1", Cron.minutely(), systemDefault(), () -> testService.doWork(5));
-        BackgroundJob.scheduleRecurrently("recurring-job-2", Cron.minutely(), systemDefault(), () -> testService.doWork(5));
-        await().atMost(65, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 2);
+        BackgroundJob.scheduleRecurrently("recurring-job-1", Cron.every15seconds(), systemDefault(), () -> testService.doWork(5));
+        BackgroundJob.scheduleRecurrently("recurring-job-2", Cron.every15seconds(), systemDefault(), () -> testService.doWork(5));
+        await().atMost(25, SECONDS).until(() -> storageProvider.countJobs(SUCCEEDED) == 2);
 
         final Job job1 = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
         final Job job2 = storageProvider.getJobs(SUCCEEDED, ascOnUpdatedAt(1000)).get(1);
@@ -449,7 +467,7 @@ public class BackgroundJobByJobLambdaTest {
     @Test
     void jobToMethodThatDoesNotExistGoesToFailedState() {
         Job job = storageProvider.save(anEnqueuedJob().withJobDetails(methodThatDoesNotExistJobDetails()).build());
-        await().atMost(3000, SECONDS).until(() -> storageProvider.getJobById(job.getId()).hasState(FAILED));
+        await().atMost(30, SECONDS).until(() -> storageProvider.getJobById(job.getId()).hasState(FAILED));
         FailedState failedState = storageProvider.getJobById(job.getId()).getJobState();
         assertThat(failedState.getException()).isInstanceOf(JobMethodNotFoundException.class);
         await().during(1, SECONDS).until(() -> storageProvider.getJobById(job.getId()).hasState(FAILED));
@@ -463,13 +481,21 @@ public class BackgroundJobByJobLambdaTest {
         assertThatCode(() -> someSysoutJobClass.schedule()).doesNotThrowAnyException();
     }
 
+    @Test
+    void mdcContextIsAvailableInJob() {
+        MDC.put("someKey", "someValue");
+
+        JobId jobId = BackgroundJob.enqueue(() -> testService.doWorkWithMDC("someKey"));
+        await().atMost(30, SECONDS).until(() -> storageProvider.getJobById(jobId).hasState(SUCCEEDED));
+    }
+
     interface SomeJobInterface {
         void doWork();
     }
 
     abstract static class SomeJobClass implements SomeJobInterface {
 
-        private String cron;
+        private final String cron;
 
         public SomeJobClass(String cron) {
             this.cron = cron;
