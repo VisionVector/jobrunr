@@ -35,7 +35,7 @@ public class JobRunrHealthIndicator extends AbstractHealthIndicator<Map<String, 
     @Override
     protected Map<String, String> getHealthInformation() {
         if (!configuration.getBackgroundJobServer().isEnabled()) {
-            healthStatus = HealthStatus.UP;
+            healthStatus = new HealthStatus("OUT_OF_SERVICE");
             return mapOf("backgroundJobServer", "disabled");
         } else {
             if (backgroundJobServer.isRunning()) {

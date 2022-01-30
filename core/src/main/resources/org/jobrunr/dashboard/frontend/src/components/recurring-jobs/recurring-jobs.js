@@ -175,9 +175,7 @@ const RecurringJobs = (props) => {
                                                         {recurringJob.jobName}
                                                     </TableCell>
                                                     <TableCell>
-                                                        {recurringJob.scheduleExpression.startsWith('P')
-                                                            ? recurringJob.scheduleExpression
-                                                            : cronstrue.toString(recurringJob.scheduleExpression)}
+                                                        {cronstrue.toString(recurringJob.cronExpression)}
                                                     </TableCell>
                                                     <TableCell>
                                                         {recurringJob.zoneId}
