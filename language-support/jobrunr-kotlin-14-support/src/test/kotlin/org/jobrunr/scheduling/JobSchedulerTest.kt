@@ -15,8 +15,6 @@ import org.jobrunr.storage.StorageProviderForTest
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
-import java.time.Instant
-import java.time.Instant.now
 import java.util.concurrent.TimeUnit
 
 class JobSchedulerTest {
@@ -104,22 +102,6 @@ class JobSchedulerTest {
         val job = storageProvider.getJobById(jobId)
         assertThat(job.jobStates.map { it.name }).containsExactly(
             ENQUEUED, PROCESSING, SUCCEEDED
-        )
-    }
-
-    @Test
-    fun `test schedule lambda `() {
-        val amount = 2
-        val text = "foo"
-        val jobId = BackgroundJob.schedule(now().plusMillis(1000)) { println("$text: $amount") }
-
-        await().atMost(Durations.TEN_SECONDS).until {
-            storageProvider.getJobById(jobId).state == SUCCEEDED
-        }
-
-        val job = storageProvider.getJobById(jobId)
-        assertThat(job.jobStates.map { it.name }).containsExactly(
-                SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED
         )
     }
 
