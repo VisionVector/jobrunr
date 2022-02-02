@@ -6,8 +6,8 @@ plugins {
 
 dependencies {
     api platform(project(':platform'))
-    api platform('org.springframework.boot:spring-boot-dependencies:2.6.3')
-    annotationProcessor platform('org.springframework.boot:spring-boot-dependencies:2.6.3')
+    api platform('org.springframework.boot:spring-boot-dependencies:2.6.2')
+    annotationProcessor platform('org.springframework.boot:spring-boot-dependencies:2.6.2')
     api project(':core')
 
     api 'org.springframework.boot:spring-boot-starter'
@@ -46,7 +46,7 @@ publishing {
         mavenJava(MavenPublication) {
             groupId = 'org.jobrunr'
             artifactId = 'jobrunr-spring-boot-starter'
-            version = project.version
+            version = project.version.replace("v", "")
             from components.java
 
             pom {

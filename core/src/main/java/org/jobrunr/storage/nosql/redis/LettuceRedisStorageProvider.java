@@ -145,6 +145,7 @@ public class LettuceRedisStorageProvider extends AbstractStorageProvider impleme
             commands.hset(backgroundJobServerKey(keyPrefix, serverStatus), BackgroundJobServers.FIELD_PROCESS_CPU_LOAD, String.valueOf(serverStatus.getProcessCpuLoad()));
             commands.zadd(backgroundJobServersUpdatedKey(keyPrefix), toMicroSeconds(now()), serverStatus.getId().toString());
             commands.exec();
+            commands.unwatch();
             return Boolean.parseBoolean(commands.hget(backgroundJobServerKey(keyPrefix, serverStatus), BackgroundJobServers.FIELD_IS_RUNNING));
         }
     }
@@ -505,11 +506,6 @@ public class LettuceRedisStorageProvider extends AbstractStorageProvider impleme
                     .map(jobMapper::deserializeRecurringJob)
                     .collect(toList());
         }
-    }
-
-    @Override
-    public long countRecurringJobs() {
-        return getConnection().sync().scard(recurringJobsKey(keyPrefix));
     }
 
     @Override
