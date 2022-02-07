@@ -9,11 +9,11 @@ import org.jobrunr.jobs.filters.JobDefaultFilters;
 import org.jobrunr.jobs.filters.JobFilter;
 import org.jobrunr.jobs.filters.JobFilterUtils;
 import org.jobrunr.jobs.states.ScheduledState;
+import org.jobrunr.scheduling.cron.CronExpression;
 import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.jobrunr.storage.StorageProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -119,8 +119,8 @@ public class AbstractJobScheduler {
         return saveJob(new Job(id, jobDetails, new ScheduledState(scheduleAt)));
     }
 
-    String scheduleRecurrently(String id, JobDetails jobDetails, Schedule schedule, ZoneId zoneId) {
-        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, schedule, zoneId);
+    String scheduleRecurrently(String id, JobDetails jobDetails, CronExpression cronExpression, ZoneId zoneId) {
+        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, cronExpression, zoneId);
         jobFilterUtils.runOnCreatingFilter(recurringJob);
         RecurringJob savedRecurringJob = this.storageProvider.saveRecurringJob(recurringJob);
         jobFilterUtils.runOnCreatedFilter(recurringJob);
@@ -129,7 +129,6 @@ public class AbstractJobScheduler {
 
     JobId saveJob(Job job) {
         try {
-            job.addMDCContext(MDC.getCopyOfContextMap());
             jobFilterUtils.runOnCreatingFilter(job);
             Job savedJob = this.storageProvider.save(job);
             jobFilterUtils.runOnCreatedFilter(savedJob);
@@ -141,7 +140,6 @@ public class AbstractJobScheduler {
     }
 
     List<Job> saveJobs(List<Job> jobs) {
-        jobs.forEach(job -> job.addMDCContext(MDC.getCopyOfContextMap()));
         jobFilterUtils.runOnCreatingFilter(jobs);
         final List<Job> savedJobs = this.storageProvider.save(jobs);
         jobFilterUtils.runOnCreatedFilter(savedJobs);

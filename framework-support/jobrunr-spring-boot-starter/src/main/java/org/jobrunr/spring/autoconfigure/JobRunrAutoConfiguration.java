@@ -160,7 +160,7 @@ public class JobRunrAutoConfiguration {
     @ConditionalOnEnabledHealthIndicator("jobrunr")
     public static class JobRunrHealthIndicatorAutoConfiguration {
 
-        @Bean(name = "JobRunr")
+        @Bean
         public HealthIndicator healthIndicator(JobRunrProperties properties, ObjectProvider<BackgroundJobServer> backgroundJobServerProvider) {
             return new JobRunrHealthIndicator(properties, backgroundJobServerProvider);
         }

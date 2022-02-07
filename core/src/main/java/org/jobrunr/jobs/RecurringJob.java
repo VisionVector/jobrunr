@@ -2,45 +2,33 @@ package org.jobrunr.jobs;
 
 import org.jobrunr.jobs.states.EnqueuedState;
 import org.jobrunr.jobs.states.ScheduledState;
-import org.jobrunr.scheduling.Schedule;
-import org.jobrunr.scheduling.ScheduleExpressionType;
-import org.jobrunr.scheduling.interval.Interval;
+import org.jobrunr.scheduling.cron.CronExpression;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 public class RecurringJob extends AbstractJob {
 
     private String id;
-    private String scheduleExpression;
+    private String cronExpression;
     private String zoneId;
-    private Instant createdAt;
 
     private RecurringJob() {
         // used for deserialization
     }
 
-    public RecurringJob(String id, JobDetails jobDetails, String scheduleExpression, String zoneId) {
-        this(id, jobDetails, ScheduleExpressionType.getSchedule(scheduleExpression), ZoneId.of(zoneId));
+    public RecurringJob(String id, JobDetails jobDetails, CronExpression cronExpression, ZoneId zoneId) {
+        this(id, jobDetails, cronExpression.getExpression(), zoneId.getId());
     }
 
-    public RecurringJob(String id, JobDetails jobDetails, Schedule schedule, ZoneId zoneId) {
-        this(id, jobDetails, schedule, zoneId, Instant.now(Clock.system(zoneId)));
-    }
-
-    public RecurringJob(String id, JobDetails jobDetails, String scheduleExpression, String zoneId, String createdAt) {
-        this(id, jobDetails, ScheduleExpressionType.getSchedule(scheduleExpression), ZoneId.of(zoneId), Instant.parse(createdAt));
-    }
-
-    public RecurringJob(String id, JobDetails jobDetails, Schedule schedule, ZoneId zoneId, Instant createdAt) {
+    public RecurringJob(String id, JobDetails jobDetails, String cronExpression, String zoneId) {
         super(jobDetails);
-        schedule.validateSchedule();
         this.id = validateAndSetId(id);
-        this.zoneId = zoneId.getId();
-        this.scheduleExpression = schedule.toString();
-        this.createdAt = createdAt;
+        this.cronExpression = cronExpression;
+        this.zoneId = zoneId;
+        validateCronExpression();
     }
 
     @Override
@@ -48,8 +36,8 @@ public class RecurringJob extends AbstractJob {
         return id;
     }
 
-    public String getScheduleExpression() {
-        return scheduleExpression;
+    public String getCronExpression() {
+        return cronExpression;
     }
 
     public Job toScheduledJob() {
@@ -69,14 +57,8 @@ public class RecurringJob extends AbstractJob {
         return zoneId;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
     public Instant getNextRun() {
-        return ScheduleExpressionType
-                .getSchedule(scheduleExpression)
-                .next(createdAt, ZoneId.of(zoneId));
+        return CronExpression.create(cronExpression).next(ZoneId.of(zoneId));
     }
 
     private String validateAndSetId(String input) {
@@ -97,5 +79,13 @@ public class RecurringJob extends AbstractJob {
                 ", jobSignature='" + getJobSignature() + '\'' +
                 ", jobName='" + getJobName() + '\'' +
                 '}';
+    }
+
+    private void validateCronExpression() {
+        Instant base = Instant.EPOCH;
+        Instant fiveSeconds = base.plusSeconds(5);
+        if (CronExpression.create(cronExpression).next(base, ZoneOffset.UTC).isBefore(fiveSeconds)) {
+            throw new IllegalArgumentException("The smallest interval for recurring jobs is 5 seconds. Please also make sure that your 'pollIntervalInSeconds' configuration matches the smallest recurring job interval.");
+        }
     }
 }
