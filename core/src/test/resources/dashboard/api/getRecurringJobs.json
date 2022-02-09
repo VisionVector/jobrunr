@@ -18,10 +18,9 @@
       ]
     },
     "id": "recurring-job-1",
-    "scheduleExpression": "0 0 * * *",
+    "cronExpression": "0 0 * * *",
     "zoneId": "${json-unit.ignore}",
-    "nextRun": "${json-unit.ignore}",
-    "createdAt": "${json-unit.ignore}"
+    "nextRun": "${json-unit.ignore}"
   },
   {
     "@class": "${json-unit.ignore-element}",
@@ -42,9 +41,8 @@
       ]
     },
     "id": "recurring-job-2",
-    "scheduleExpression": "0 0 * * *",
+    "cronExpression": "0 0 * * *",
     "zoneId": "${json-unit.ignore}",
-    "nextRun": "${json-unit.ignore}",
-    "createdAt": "${json-unit.ignore}"
+    "nextRun": "${json-unit.ignore}"
   }
 ]

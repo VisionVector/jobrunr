@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static java.util.Collections.singletonList;
@@ -23,14 +22,12 @@ import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
  */
 public class Job extends AbstractJob {
 
-    private final UUID id;
-    private final ArrayList<JobState> jobHistory;
+    private UUID id;
+    private ArrayList<JobState> jobHistory;
     private final ConcurrentMap<String, Object> metadata;
 
     private Job() {
         // used for deserialization
-        this.id = null;
-        this.jobHistory = new ArrayList<>();
         this.metadata = new ConcurrentHashMap<>();
     }
 
@@ -43,11 +40,19 @@ public class Job extends AbstractJob {
     }
 
     public Job(JobDetails jobDetails, JobState jobState) {
-        this(null, 0, jobDetails, singletonList(jobState), new ConcurrentHashMap<>());
+        this(jobDetails, singletonList(jobState));
     }
 
     public Job(UUID id, JobDetails jobDetails, JobState jobState) {
-        this(id, 0, jobDetails, singletonList(jobState), new ConcurrentHashMap<>());
+        this(id, jobDetails, singletonList(jobState));
+    }
+
+    public Job(JobDetails jobDetails, List<JobState> jobHistory) {
+        this(null, 0, jobDetails, jobHistory, new ConcurrentHashMap<>());
+    }
+
+    public Job(UUID id, JobDetails jobDetails, List<JobState> jobHistory) {
+        this(id, 0, jobDetails, jobHistory, new ConcurrentHashMap<>());
     }
 
     public Job(UUID id, int version, JobDetails jobDetails, List<JobState> jobHistory, ConcurrentMap<String, Object> metadata) {
@@ -56,6 +61,10 @@ public class Job extends AbstractJob {
         this.id = id != null ? id : UUID.randomUUID();
         this.jobHistory = new ArrayList<>(jobHistory);
         this.metadata = metadata;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
     }
 
     @Override
