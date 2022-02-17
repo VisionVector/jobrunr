@@ -257,6 +257,11 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
     }
 
     @Override
+    public long countRecurringJobs() {
+        return recurringJobs.size();
+    }
+
+    @Override
     public int deleteRecurringJob(String id) {
         recurringJobs.removeIf(job -> id.equals(job.getId()));
         return 0;
@@ -302,7 +307,7 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
         return result;
     }
 
-    private void saveJob(Job job) {
+    private synchronized void saveJob(Job job) {
         final Job oldJob = jobQueue.get(job.getId());
         if (oldJob != null && job.getVersion() != oldJob.getVersion()) {
             throw new ConcurrentJobModificationException(job);
