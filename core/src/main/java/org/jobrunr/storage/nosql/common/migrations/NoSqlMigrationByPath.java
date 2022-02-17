@@ -1,29 +1,26 @@
 package org.jobrunr.storage.nosql.common.migrations;
 
-import java.nio.file.Path;
+import org.jobrunr.utils.reflection.ReflectionUtils;
 
-import static org.jobrunr.utils.reflection.ReflectionUtils.toClassFromPath;
+import java.io.IOException;
+import java.nio.file.Path;
 
 public class NoSqlMigrationByPath implements NoSqlMigration {
 
     private final Path path;
-    private final String className;
-    private final Class<?> migrationClass;
 
     public NoSqlMigrationByPath(Path path) {
         this.path = path;
-        this.className = path.getFileName().toString();
-        this.migrationClass = toClassFromPath(path);
     }
 
     @Override
     public String getClassName() {
-        return className;
+        return path.getFileName().toString();
     }
 
     @Override
-    public Class<?> getMigrationClass() {
-        return migrationClass;
+    public Class<?> getMigrationClass() throws IOException, ClassNotFoundException {
+        return ReflectionUtils.toClassFromPath(path);
     }
 
     @Override

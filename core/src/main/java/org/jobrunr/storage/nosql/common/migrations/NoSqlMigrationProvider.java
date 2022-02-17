@@ -1,7 +1,7 @@
 package org.jobrunr.storage.nosql.common.migrations;
 
-import java.util.List;
+import java.util.stream.Stream;
 
 public interface NoSqlMigrationProvider {
-    List<NoSqlMigration> getMigrations(Class<?> clazz);
+    Stream<NoSqlMigration> getMigrations(Class<?> clazz);
 }

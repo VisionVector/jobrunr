@@ -39,9 +39,9 @@ public class JobRunrHealthIndicatorTest {
     }
 
     @Test
-    void givenDisabledBackgroundJobServer_ThenHealthIsUp() {
+    void givenDisabledBackgroundJobServer_ThenHealthIsOutOfService() {
         when(backgroundJobServerProperties.isEnabled()).thenReturn(false);
-        assertThat(jobRunrHealthIndicator.health().getStatus()).isEqualTo(Status.UP);
+        assertThat(jobRunrHealthIndicator.health().getStatus()).isEqualTo(Status.OUT_OF_SERVICE);
     }
 
     @Test

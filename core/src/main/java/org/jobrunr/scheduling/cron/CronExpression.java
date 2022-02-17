@@ -1,10 +1,10 @@
 package org.jobrunr.scheduling.cron;
 
-import org.jobrunr.scheduling.Schedule;
-
 import java.time.*;
 import java.util.BitSet;
 import java.util.Calendar;
+
+import static java.time.Instant.now;
 
 /**
  * Schedule class represents a parsed crontab expression.
@@ -19,7 +19,7 @@ import java.util.Calendar;
  * @author Ahmed AlSahaf
  * @author Ronald Dehuysser (minor modifications)
  */
-public class CronExpression extends Schedule {
+public class CronExpression implements Comparable<CronExpression> {
 
     private enum DaysAndDaysOfWeekRelation {
         INTERSECT, UNION
@@ -124,14 +124,18 @@ public class CronExpression extends Schedule {
 
         token = fields[index++];
         cronExpression.days = CronExpression.DAYS_FIELD_PARSER.parse(token);
-        boolean daysStartWithAsterisk = token.startsWith("*");
+        boolean daysStartWithAsterisk = false;
+        if (token.startsWith("*"))
+            daysStartWithAsterisk = true;
 
         token = fields[index++];
         cronExpression.months = CronExpression.MONTHS_FIELD_PARSER.parse(token);
 
         token = fields[index++];
         cronExpression.daysOfWeek = CronExpression.DAY_OF_WEEK_FIELD_PARSER.parse(token);
-        boolean daysOfWeekStartAsterisk = token.startsWith("*");
+        boolean daysOfWeekStartAsterisk = false;
+        if (token.startsWith("*"))
+            daysOfWeekStartAsterisk = true;
         cronExpression.daysOf5Weeks = generateDaysOf5Weeks(cronExpression.daysOfWeek);
 
         cronExpression.daysAndDaysOfWeekRelation = (daysStartWithAsterisk || daysOfWeekStartAsterisk)
@@ -145,14 +149,31 @@ public class CronExpression extends Schedule {
     }
 
     /**
-     * Calculates the next occurrence based on provided base time.
+     * Calculates the next occurrence based on the current time (at UTC TimeZone).
      *
-     * @param createdAtInstant Instant object based on which calculating the next occurrence.
      * @return Instant of the next occurrence.
      */
-    @Override
-    public Instant next(Instant createdAtInstant, Instant currentInstant, ZoneId zoneId) {
-        LocalDateTime baseDate = LocalDateTime.ofInstant(currentInstant, zoneId);
+    public Instant next() {
+        return next(now(), ZoneOffset.UTC);
+    }
+
+    /**
+     * Calculates the next occurrence based on the current time (at the given TimeZone).
+     *
+     * @return Instant of the next occurrence.
+     */
+    public Instant next(ZoneId zoneId) {
+        return next(Instant.now(), zoneId);
+    }
+
+    /**
+     * Calculates the next occurrence based on provided base time.
+     *
+     * @param baseInstant Instant object based on which calculating the next occurrence.
+     * @return Instant of the next occurrence.
+     */
+    public Instant next(Instant baseInstant, ZoneId zoneId) {
+        LocalDateTime baseDate = LocalDateTime.ofInstant(baseInstant, zoneId);
         int baseSecond = baseDate.getSecond();
         int baseMinute = baseDate.getMinute();
         int baseHour = baseDate.getHour();
@@ -239,6 +260,32 @@ public class CronExpression extends Schedule {
     }
 
     /**
+     * Compare two {@code Schedule} objects based on next occurrence.
+     * <p>
+     * The next occurrences are calculated based on the current time.
+     *
+     * @param anotherCronExpression the {@code Schedule} to be compared.
+     * @return the value {@code 0} if this {@code Schedule} next occurrence is equal
+     * to the argument {@code Schedule} next occurrence; a value less than
+     * {@code 0} if this {@code Schedule} next occurrence is before the
+     * argument {@code Schedule} next occurrence; and a value greater than
+     * {@code 0} if this {@code Schedule} next occurrence is after the
+     * argument {@code Schedule} next occurrence.
+     */
+    @Override
+    public int compareTo(CronExpression anotherCronExpression) {
+        if (anotherCronExpression == this) {
+            return 0;
+        }
+
+        Instant baseInstant = now();
+        final Instant nextAnother = anotherCronExpression.next(baseInstant, ZoneOffset.UTC);
+        final Instant nextThis = this.next(baseInstant, ZoneOffset.UTC);
+
+        return nextThis.compareTo(nextAnother);
+    }
+
+    /**
      * Compares this object against the specified object. The result is {@code true}
      * if and only if the argument is not {@code null} and is a {@code Schedule}
      * object that whose seconds, minutes, hours, days, months, and days of
@@ -301,7 +348,7 @@ public class CronExpression extends Schedule {
                 if (!this.months.get(monthIndex))
                     continue;
 
-                if (dayIndex + 1 <= YearMonth.of(aYear, monthIndex + 1).lengthOfMonth())
+                if (dayIndex + 1 <= YearMonth.of(aYear, monthIndex).lengthOfMonth())
                     return true;
             }
         }
@@ -348,19 +395,5 @@ public class CronExpression extends Schedule {
             updatedDays.set(i, false);
         }
         return updatedDays;
-    }
-
-    public void validateSchedule() {
-        Instant base = Instant.EPOCH;
-        Instant fiveSeconds = base.plusSeconds(SMALLEST_SCHEDULE_IN_SECONDS);
-
-        if (next(base, base, ZoneOffset.UTC).isBefore(fiveSeconds)) {
-            throw new IllegalArgumentException(String.format("The smallest interval for recurring jobs is %d seconds. Please also make sure that your 'pollIntervalInSeconds' configuration matches the smallest recurring job interval.", SMALLEST_SCHEDULE_IN_SECONDS));
-        }
-    }
-
-    @Override
-    public String toString() {
-        return expression;
     }
 }
