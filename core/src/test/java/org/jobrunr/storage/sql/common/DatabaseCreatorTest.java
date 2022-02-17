@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
 
+import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.*;
 
 class DatabaseCreatorTest {
@@ -43,7 +44,7 @@ class DatabaseCreatorTest {
     @Test
     void testSqlLiteMigrationsAllMigrationsApplied() {
         DefaultSqlMigrationProvider sqlMigrationProvider = new DefaultSqlMigrationProvider();
-        List<SqlMigration> migrations = sqlMigrationProvider.getMigrations(DatabaseCreator.class);
+        List<SqlMigration> migrations = sqlMigrationProvider.getMigrations(DatabaseCreator.class).collect(toList());
 
         final DatabaseCreator databaseCreator = new DatabaseCreator(createDataSource("jdbc:sqlite:" + SQLITE_DB1));
         assertThatCode(databaseCreator::runMigrations).doesNotThrowAnyException();
