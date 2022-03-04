@@ -15,10 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class JobRunrMicroMeterIntegrationTest {
@@ -42,7 +39,7 @@ class JobRunrMicroMeterIntegrationTest {
         // THEN
         verify(storageProvider).getJobStats();
         verify(storageProvider).addJobStorageOnChangeListener(any(StorageProviderMetricsBinder.class));
-        verify(meterRegistry, times(9)).gauge(any(String.class), any(Iterable.class), any(AtomicLong.class));
+        verify(meterRegistry, times(7)).gauge(any(String.class), any(Iterable.class), any(AtomicLong.class));
 
         // WHEN
         assertThatCode(jobRunrMicroMeterIntegration::close).doesNotThrowAnyException();
@@ -62,7 +59,7 @@ class JobRunrMicroMeterIntegrationTest {
         // THEN
         verify(storageProvider).getJobStats();
         verify(storageProvider).addJobStorageOnChangeListener(any(StorageProviderMetricsBinder.class));
-        verify(meterRegistry, times(9)).gauge(any(String.class), any(Iterable.class), any(AtomicLong.class));
+        verify(meterRegistry, times(7)).gauge(any(String.class), any(Iterable.class), any(AtomicLong.class));
 
         // WHEN
         assertThatCode(jobRunrMicroMeterIntegration::close).doesNotThrowAnyException();
