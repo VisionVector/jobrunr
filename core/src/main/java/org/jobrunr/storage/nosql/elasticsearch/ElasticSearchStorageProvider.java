@@ -53,7 +53,10 @@ import static java.util.Collections.singletonMap;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.elasticsearch.action.support.WriteRequest.RefreshPolicy.IMMEDIATE;
-import static org.elasticsearch.index.query.QueryBuilders.*;
+import static org.elasticsearch.index.query.QueryBuilders.boolQuery;
+import static org.elasticsearch.index.query.QueryBuilders.matchAllQuery;
+import static org.elasticsearch.index.query.QueryBuilders.matchQuery;
+import static org.elasticsearch.index.query.QueryBuilders.rangeQuery;
 import static org.elasticsearch.search.aggregations.AggregationBuilders.terms;
 import static org.jobrunr.storage.JobRunrMetadata.toId;
 import static org.jobrunr.storage.StorageProviderUtils.DatabaseOptions.CREATE;
@@ -527,15 +530,6 @@ public class ElasticSearchStorageProvider extends AbstractStorageProvider implem
             return Stream.of(search.getHits().getHits())
                     .map(elasticSearchDocumentMapper::toRecurringJob)
                     .collect(toList());
-        } catch (IOException e) {
-            throw new StorageException(e);
-        }
-    }
-
-    @Override
-    public long countRecurringJobs() {
-        try {
-            return client.count(new CountRequest(recurringJobIndexName), RequestOptions.DEFAULT).getCount();
         } catch (IOException e) {
             throw new StorageException(e);
         }

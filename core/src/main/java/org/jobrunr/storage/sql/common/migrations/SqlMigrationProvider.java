@@ -1,7 +1,7 @@
 package org.jobrunr.storage.sql.common.migrations;
 
-import java.util.List;
+import java.util.stream.Stream;
 
 public interface SqlMigrationProvider {
-    List<SqlMigration> getMigrations(Class<?> clazz);
+    Stream<SqlMigration> getMigrations(Class<?> clazz);
 }
