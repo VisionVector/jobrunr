@@ -8,6 +8,7 @@ import org.jobrunr.jobs.filters.ElectStateFilter;
 import org.jobrunr.jobs.filters.JobServerFilter;
 import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.scheduling.BackgroundJob;
+import org.slf4j.MDC;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -18,9 +19,8 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-import static org.jobrunr.jobs.states.StateName.ENQUEUED;
-import static org.jobrunr.jobs.states.StateName.FAILED;
-import static org.jobrunr.jobs.states.StateName.PROCESSING;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jobrunr.jobs.states.StateName.*;
 
 public class TestService implements TestServiceInterface {
 
@@ -62,7 +62,7 @@ public class TestService implements TestServiceInterface {
 
     public void doWork(Integer count) {
         processedJobs += count;
-        System.out.println("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs + "; " + Instant.now());
     }
 
     public void doWork(Long count) {
@@ -81,7 +81,7 @@ public class TestService implements TestServiceInterface {
         System.out.println("Doing some work... " + processedJobs);
     }
 
-    @Job(name = "Doing some hard work for user %1")
+    @Job(name = "Doing some hard work for user %1 (customerId: %X{customer.id})")
     public void doWorkWithAnnotation(Integer userId, String userName) {
         System.out.println("Doing some work... " + processedJobs);
     }
@@ -278,6 +278,12 @@ public class TestService implements TestServiceInterface {
 
     public void doWorkWithCollection(Set<Long> singleton) {
         System.out.println("Doing work with collections: " + singleton.size());
+    }
+
+    public void doWorkWithMDC(String key) {
+        assertThat(MDC.get(key)).isNotNull();
+        String result = key + ": " + MDC.get(key) + "; ";
+        System.out.println("Found following MDC keys: " + result);
     }
 
     public static class Work {

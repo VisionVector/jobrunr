@@ -238,8 +238,7 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
         return jobQueue.values().stream()
                 .anyMatch(job ->
                         asList(states).contains(job.getState())
-                                && job.getLastJobStateOfType(ScheduledState.class)
-                                .map(ScheduledState::getRecurringJobId)
+                                && job.getRecurringJobId()
                                 .map(actualRecurringJobId -> actualRecurringJobId.equals(recurringJobId))
                                 .orElse(false));
     }
@@ -254,6 +253,11 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
     @Override
     public List<RecurringJob> getRecurringJobs() {
         return recurringJobs;
+    }
+
+    @Override
+    public long countRecurringJobs() {
+        return recurringJobs.size();
     }
 
     @Override
@@ -302,7 +306,7 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
         return result;
     }
 
-    private void saveJob(Job job) {
+    private synchronized void saveJob(Job job) {
         final Job oldJob = jobQueue.get(job.getId());
         if (oldJob != null && job.getVersion() != oldJob.getVersion()) {
             throw new ConcurrentJobModificationException(job);
