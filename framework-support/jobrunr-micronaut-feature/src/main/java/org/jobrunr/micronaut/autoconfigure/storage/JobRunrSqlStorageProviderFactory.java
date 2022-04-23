@@ -40,8 +40,13 @@ public class JobRunrSqlStorageProviderFactory {
         DataSource dataSource = configuration.getDatabase().getDatasource()
                 .map(datasourceName -> beanContext.getBean(DataSource.class, Qualifiers.byName(datasourceName)))
                 .orElseGet(() -> beanContext.getBean(DataSource.class));
-        if(stream(dataSource.getClass().getInterfaces()).anyMatch(i -> i.getName().equals("io.micronaut.transaction.jdbc.DelegatingDataSource"))){
-            return DelegatingDatasourceExtractor.extract(dataSource);
+        Class superClass = dataSource.getClass();
+        while(superClass != null) {
+            if("io.micronaut.transaction.jdbc.DelegatingDataSource".equals(superClass.getName())) {
+                return DelegatingDatasourceExtractor.extract(dataSource);
+            } else {
+                superClass = superClass.getSuperclass();
+            }
         }
         return dataSource;
     }
