@@ -117,7 +117,6 @@ public class ElasticSearchDocumentMapper {
             XContentBuilder builder = JsonXContent.contentBuilder().prettyPrint();
             builder.startObject();
             builder.field(RecurringJobs.FIELD_JOB_AS_JSON, jobMapper.serializeRecurringJob(job));
-            builder.field(RecurringJobs.FIELD_CREATED_AT, job.getCreatedAt().toEpochMilli());
             builder.endObject();
             return builder;
         } catch (IOException e) {
@@ -155,6 +154,8 @@ public class ElasticSearchDocumentMapper {
     }
 
     public JobRunrMetadata toMetadata(Map<String, Object> fieldMap) {
+        if(fieldMap == null || fieldMap.isEmpty()) return null;
+
         return new JobRunrMetadata(
                 autobox(fieldMap.get(Metadata.FIELD_NAME), String.class),
                 autobox(fieldMap.get(Metadata.FIELD_OWNER), String.class),

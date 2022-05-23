@@ -89,12 +89,9 @@ public interface StorageProvider extends AutoCloseable {
 
     RecurringJob saveRecurringJob(RecurringJob recurringJob);
 
-    @Deprecated
+    List<RecurringJob> getRecurringJobs();
+
     long countRecurringJobs();
-
-    RecurringJobsResult getRecurringJobs();
-
-    boolean recurringJobsUpdated(Long recurringJobsUpdatedHash);
 
     int deleteRecurringJob(String id);
 

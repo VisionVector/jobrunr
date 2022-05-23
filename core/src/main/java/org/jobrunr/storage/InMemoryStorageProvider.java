@@ -255,20 +255,13 @@ public class InMemoryStorageProvider extends AbstractStorageProvider {
     }
 
     @Override
-    public RecurringJobsResult getRecurringJobs() {
-        return new RecurringJobsResult(recurringJobs);
+    public List<RecurringJob> getRecurringJobs() {
+        return recurringJobs;
     }
 
     @Override
-    @Deprecated
     public long countRecurringJobs() {
         return recurringJobs.size();
-    }
-
-    @Override
-    public boolean recurringJobsUpdated(Long recurringJobsUpdatedHash) {
-        Long currentResult = recurringJobs.stream().map(rj -> rj.getCreatedAt().toEpochMilli()).reduce(Long::sum).orElse(0L);
-        return !currentResult.equals(recurringJobsUpdatedHash);
     }
 
     @Override

@@ -20,7 +20,6 @@ public class JobRunrApiHandler extends RestHttpHandler {
     private final StorageProvider storageProvider;
     private final ProblemsManager problemsManager;
     private final boolean allowAnonymousDataUsage;
-    private RecurringJobsResult recurringJobsResult;
     private VersionUIModel versionUIModel;
 
     public JobRunrApiHandler(StorageProvider storageProvider, JsonMapper jsonMapper, boolean allowAnonymousDataUsage) {
@@ -92,10 +91,8 @@ public class JobRunrApiHandler extends RestHttpHandler {
 
     private HttpRequestHandler getRecurringJobs() {
         return (request, response) -> {
-            if(recurringJobsResult == null || storageProvider.recurringJobsUpdated(recurringJobsResult.getLastModifiedHash())) {
-                recurringJobsResult = storageProvider.getRecurringJobs();
-            }
-            final List<RecurringJobUIModel> recurringJobUIModels = recurringJobsResult
+            final List<RecurringJobUIModel> recurringJobUIModels = storageProvider
+                    .getRecurringJobs()
                     .stream()
                     .map(RecurringJobUIModel::new)
                     .collect(Collectors.toList());

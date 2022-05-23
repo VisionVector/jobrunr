@@ -169,19 +169,13 @@ public class StorageProviderForTest implements StorageProvider {
     }
 
     @Override
-    public RecurringJobsResult getRecurringJobs() {
+    public List<RecurringJob> getRecurringJobs() {
         return storageProvider.getRecurringJobs();
     }
 
     @Override
-    @Deprecated
     public long countRecurringJobs() {
         return storageProvider.countRecurringJobs();
-    }
-
-    @Override
-    public boolean recurringJobsUpdated(Long recurringJobsUpdatedHash) {
-        return storageProvider.recurringJobsUpdated(recurringJobsUpdatedHash);
     }
 
     @Override

@@ -1,6 +1,5 @@
 package org.jobrunr.jobs.details;
 
-import io.github.artsok.RepeatedIfExceptionsTest;
 import org.assertj.core.api.Assertions;
 import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.JobDetails;
@@ -469,7 +468,7 @@ public abstract class AbstractJobDetailsGeneratorTest {
         }
     }
 
-    @RepeatedIfExceptionsTest(repeats = 3)
+    @Test
     void testJobLambdaCallingMultiLineStatementSystemOutPrintln() {
         final List<UUID> workStream = getWorkStream().collect(toList());
         LocalDateTime now = LocalDateTime.now();
@@ -1053,7 +1052,7 @@ public abstract class AbstractJobDetailsGeneratorTest {
 
     @Test
     @Because("https://github.com/jobrunr/jobrunr/issues/456")
-    void createJobDetailsInMultipleThreads() throws InterruptedException {
+    void createJobDetailsInMultipleThreadss() throws InterruptedException {
         final CountDownLatch countDownLatch = new CountDownLatch(4);
         final Map<String, JobDetails> jobDetailsResults = new ConcurrentHashMap<>();
         final Thread thread1 = new Thread(createJobDetailsRunnable(countDownLatch, "thread1", jobDetailsResults));
@@ -1066,7 +1065,7 @@ public abstract class AbstractJobDetailsGeneratorTest {
         thread3.start();
         thread4.start();
 
-        countDownLatch.await(250, TimeUnit.SECONDS);
+        countDownLatch.await(100, TimeUnit.SECONDS);
         assertThat(jobDetailsResults).hasSize(2000);
         jobDetailsResults.keySet().stream()
                 .forEach(key -> {
