@@ -33,8 +33,7 @@ public class DefaultConcurrentJobModificationResolver implements ConcurrentJobMo
                 new DeletedWhileSucceededConcurrentStateChange(),
                 new DeletedWhileFailedConcurrentStateChange(),
                 new DeletedWhileEnqueuedConcurrentStateChange(),
-                new DeletedWhileScheduledConcurrentStateChange(),
-                new JobPerformedOnOtherBackgroundJobServerConcurrentStateChange()
+                new DeletedWhileScheduledConcurrentStateChange()
         );
     }
 
