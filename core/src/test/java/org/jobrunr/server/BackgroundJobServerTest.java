@@ -60,7 +60,7 @@ class BackgroundJobServerTest {
     private ListAppender<ILoggingEvent> logger;
 
     @BeforeEach
-    void setUp() {
+    void setUpTestService() {
         testService = new TestService();
         testServiceForIoC = new TestServiceForIoC("an argument");
         testService.reset();

@@ -38,7 +38,11 @@ public class BackgroundJobPerformer implements Runnable {
     public void run() {
         try {
             backgroundJobServer.getJobZooKeeper().notifyThreadOccupied();
-            performJob();
+            boolean canProcess = updateJobStateToProcessingRunJobFiltersAndReturnIfProcessingCanStart();
+            if (canProcess) {
+                runActualJob();
+                updateJobStateToSucceededAndRunJobFilters();
+            }
         } catch (Exception e) {
             if (isJobDeletedWhileProcessing(e)) {
                 // nothing to do anymore as Job is deleted
@@ -53,14 +57,6 @@ public class BackgroundJobPerformer implements Runnable {
             }
         } finally {
             backgroundJobServer.getJobZooKeeper().notifyThreadIdle();
-        }
-    }
-
-    protected void performJob() throws Exception {
-        boolean canProcess = updateJobStateToProcessingRunJobFiltersAndReturnIfProcessingCanStart();
-        if (canProcess) {
-            runActualJob();
-            updateJobStateToSucceededAndRunJobFilters();
         }
     }
 
