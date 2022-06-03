@@ -6,7 +6,6 @@ public interface TablePrefixStatementUpdater {
 
     String updateStatement(String statement);
 
-    String getSchema();
-
     String getFQTableName(String tableName);
+
 }
