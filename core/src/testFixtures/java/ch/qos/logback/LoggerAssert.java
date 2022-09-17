@@ -86,8 +86,7 @@ public class LoggerAssert extends AbstractAssert<LoggerAssert, ListAppender<ILog
     }
 
     public LoggerAssert hasInfoMessageContaining(String message) {
-        Assertions.assertThat(actual.list).areAtLeastOne(logsWithLevelAndMessageContaining(INFO, message));
-        return this;
+        return hasInfoMessageContaining(message, 1);
     }
 
     public LoggerAssert hasInfoMessageContaining(String message, int times) {
