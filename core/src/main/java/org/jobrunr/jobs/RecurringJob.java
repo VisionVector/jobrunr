@@ -5,7 +5,7 @@ import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.jobs.states.ScheduledState;
 import org.jobrunr.scheduling.Schedule;
 import org.jobrunr.scheduling.ScheduleExpressionType;
-import org.slf4j.LoggerFactory;
+import org.jobrunr.utils.StringUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -71,7 +71,6 @@ public class RecurringJob extends AbstractJob {
      * @return creates all jobs that must be scheduled
      */
     public List<Job> toScheduledJobs(Instant from, Instant upTo) {
-        LoggerFactory.getLogger(RecurringJob.class).info("Creating scheduled jobs for recurring job {} between {} and {}", getId(), from, upTo);
         List<Job> jobs = new ArrayList<>();
         Instant nextRun = getNextRun(from);
         while (nextRun.isBefore(upTo)) {
@@ -103,6 +102,28 @@ public class RecurringJob extends AbstractJob {
                 .next(createdAt, sinceInstant, ZoneId.of(zoneId));
     }
 
+    private String validateAndSetId(String input) {
+        String result = Optional.ofNullable(input).orElse(getJobSignature().replace("$", "_")); //why: to support inner classes
+
+        if(result.length() >= 128 && input == null) {
+            //why: id's should be identical for identical recurring jobs as otherwise we would generate duplicate recurring jobs after restarts
+            result = StringUtils.md5Checksum(result);
+        } else if(result.length() >= 128) {
+            throw new IllegalArgumentException("The id of a recurring job must be smaller than 128 characters.");
+        } else if (!result.matches("[\\dA-Za-z-_(),.]+")) {
+            throw new IllegalArgumentException("The id of a recurring job can only contain letters and numbers.");
+        }
+
+        return result;
+    }
+
+    private Job toJob(JobState jobState) {
+        final Job job = new Job(getJobDetails(), jobState);
+        job.setJobName(getJobName());
+        job.setRecurringJobId(getId());
+        return job;
+    }
+
     @Override
     public String toString() {
         return "RecurringJob{" +
@@ -112,21 +133,5 @@ public class RecurringJob extends AbstractJob {
                 ", jobSignature='" + getJobSignature() + '\'' +
                 ", jobName='" + getJobName() + '\'' +
                 '}';
-    }
-
-    private String validateAndSetId(String input) {
-        String result = Optional.ofNullable(input).orElse(getJobSignature().replace("$", "_")); //why: to support inner classes
-
-        if (!result.matches("[\\dA-Za-z-_(),.]+")) {
-            throw new IllegalArgumentException("The id of a recurring job can only contain letters and numbers.");
-        }
-        return result;
-    }
-
-    private Job toJob(JobState jobState) {
-        final Job job = new Job(getJobDetails(), jobState);
-        job.setJobName(getJobName());
-        job.setRecurringJobId(getId());
-        return job;
     }
 }
