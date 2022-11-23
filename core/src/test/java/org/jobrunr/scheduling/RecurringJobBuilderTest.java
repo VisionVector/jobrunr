@@ -4,24 +4,17 @@ import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.details.JobDetailsAsmGenerator;
 import org.jobrunr.jobs.details.JobDetailsGenerator;
 import org.jobrunr.jobs.lambdas.JobRequest;
-import org.jobrunr.scheduling.carbonaware.CarbonAware;
-import org.jobrunr.scheduling.exceptions.JobMethodNotFoundException;
-import org.jobrunr.stubs.TestInvalidJobRequest;
 import org.jobrunr.stubs.TestJobRequest;
 import org.jobrunr.stubs.TestService;
-import org.jobrunr.stubs.TestServiceInterface;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.UUID;
 
 import static java.time.ZoneId.systemDefault;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.jobrunr.JobRunrAssertions.assertThat;
-import static org.jobrunr.jobs.RecurringJob.CreatedBy.API;
 import static org.jobrunr.scheduling.RecurringJobBuilder.aRecurringJob;
 
 class RecurringJobBuilderTest {
@@ -43,36 +36,7 @@ class RecurringJobBuilderTest {
 
         assertThat(recurringJob)
                 .hasId()
-                .hasScheduleExpression(every5Seconds)
-                .hasJobDetails(TestService.class, "doWork")
-                .hasCreatedBy(API);
-    }
-
-    @Test
-    void testDefaultJobWithJobLambdaUsingInterface() {
-        RecurringJob recurringJob = aRecurringJob()
-                .withDetails(TestServiceInterface::doWork)
-                .withCron(every5Seconds)
-                .build(jobDetailsGenerator);
-
-        assertThat(recurringJob)
-                .hasId()
-                .hasScheduleExpression(every5Seconds)
-                .hasJobDetails(TestServiceInterface.class, "doWork")
-                .hasCreatedBy(API);
-    }
-
-    @Test
-    void testDefaultJobWithIoCJobLambda() {
-        RecurringJob recurringJob = aRecurringJob()
-                .<TestService>withDetails(TestService::doWork)
-                .withCron(every5Seconds)
-                .build(jobDetailsGenerator);
-
-        assertThat(recurringJob)
-                .hasId()
-                .hasScheduleExpression(every5Seconds)
-                .hasJobDetails(TestService.class, "doWork");
+                .hasScheduleExpression(every5Seconds);
     }
 
     @Test
@@ -84,18 +48,7 @@ class RecurringJobBuilderTest {
 
         assertThat(recurringJob)
                 .hasId()
-                .hasScheduleExpression(every5Seconds)
-                .hasJobDetails(TestJobRequest.TestJobRequestHandler.class, "run", jobRequest)
-                .hasCreatedBy(API);
-    }
-
-    @Test
-    void testJobRequestWithInvalidJobRequest() {
-        assertThatCode(() -> aRecurringJob()
-                .withJobRequest(new TestInvalidJobRequest())
-                .withCron(every5Seconds)
-                .build())
-                .isInstanceOf(JobMethodNotFoundException.class);
+                .hasScheduleExpression(every5Seconds);
     }
 
     @Test
@@ -141,61 +94,15 @@ class RecurringJobBuilderTest {
     }
 
     @Test
-    void testWithLabels() {
+    void testWithDuration() {
         RecurringJob recurringJob = aRecurringJob()
-                .withLabels(List.of("TestLabel", "Email"))
-                .withCron(every5Seconds)
-                .withDetails(() -> testService.doWork())
-                .build(jobDetailsGenerator);
-
-        assertThat(recurringJob)
-                .hasLabels(List.of("TestLabel", "Email"))
-                .hasId()
-                .hasScheduleExpression(every5Seconds);
-    }
-
-    @Test
-    void testMaxAmountOfLabels() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> aRecurringJob()
-                        .withLabels("TestLabel", "Email", "Automated", "Too many")
-                        .withCron(every5Seconds)
-                        .withDetails(() -> testService.doWork())
-                        .build(jobDetailsGenerator));
-    }
-
-    @Test
-    void testMaxLengthOfLabel() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> aRecurringJob()
-                        .withLabels("Label longer than 45 characters should throw an exception")
-                        .withCron(every5Seconds)
-                        .withDetails(() -> testService.doWork())
-                        .build(jobDetailsGenerator));
-    }
-
-    @Test
-    void testWithInterval() {
-        RecurringJob recurringJob = aRecurringJob()
-                .withInterval(Duration.ofMinutes(1))
+                .withDuration(Duration.ofMinutes(1))
                 .withDetails(() -> testService.doWork())
                 .build(jobDetailsGenerator);
 
         assertThat(recurringJob)
                 .hasId()
                 .hasScheduleExpression(duration1Minute);
-    }
-
-    @Test
-    void testWithScheduleExpression() {
-        RecurringJob recurringJob = aRecurringJob()
-                .withScheduleExpression(CarbonAware.dailyBefore(7))
-                .withDetails(() -> testService.doWork())
-                .build(jobDetailsGenerator);
-
-        assertThat(recurringJob)
-                .hasId()
-                .hasScheduleExpression("0 7 * * * [PT7H/PT0S]");
     }
 
     @Test
@@ -270,21 +177,13 @@ class RecurringJobBuilderTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> aRecurringJob()
                         .withCron(every5Seconds)
-                        .withInterval(Duration.ofMinutes(1))
+                        .withDuration(Duration.ofMinutes(1))
                         .withJobRequest(jobRequest)
                         .build());
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> aRecurringJob()
-                        .withInterval(Duration.ofMinutes(1))
-                        .withCron(every5Seconds)
-                        .withJobRequest(jobRequest)
-                        .build());
-
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> aRecurringJob()
-                        .withScheduleExpression(CarbonAware.dailyBefore(10))
-                        .withInterval(Duration.ofMinutes(1))
+                        .withDuration(Duration.ofMinutes(1))
                         .withCron(every5Seconds)
                         .withJobRequest(jobRequest)
                         .build());

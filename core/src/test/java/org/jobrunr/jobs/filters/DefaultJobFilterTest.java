@@ -2,15 +2,13 @@ package org.jobrunr.jobs.filters;
 
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.JobParameter;
-import org.jobrunr.jobs.context.JobContext;
 import org.jobrunr.stubs.TestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobDetails;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.systemOutPrintLnJobDetails;
@@ -19,22 +17,10 @@ import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
 class DefaultJobFilterTest {
 
     private DefaultJobFilter defaultJobFilter;
-    private TestService testService;
 
     @BeforeEach
     void setup() {
         defaultJobFilter = new DefaultJobFilter();
-    }
-
-    @Test
-    void testDisplayNameByAnnotationReplacesVariables() {
-        Job job = anEnqueuedJob().withoutName()
-                .withJobDetails(() -> testService.doWorkWithAnnotationAndJobContext(67656, "the almighty user", JobContext.Null))
-                .build();
-
-        defaultJobFilter.onCreating(job);
-
-        assertThat(job).hasJobName("Doing some hard work for user the almighty user with id 67656");
     }
 
     @Test
@@ -53,6 +39,22 @@ class DefaultJobFilterTest {
     }
 
     @Test
+    void testDisplayNameExceptionIsThrownIfJobBuilderIsUsedWithAnnotation() {
+        Job job = anEnqueuedJob()
+                .withName("My job name")
+                .withJobDetails(jobDetails()
+                        .withClassName(TestService.class)
+                        .withMethodName("doWorkWithAnnotation")
+                        .withJobParameter(5)
+                        .withJobParameter("John Doe"))
+                .build();
+
+        assertThatThrownBy(() -> defaultJobFilter.onCreating(job))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("You are combining the JobBuilder with the Job annotation. You can only use one of them.");
+    }
+
+    @Test
     void testAmountOfRetriesIsUsedIfProvidedByJobBuilder() {
         Job job = anEnqueuedJob()
                 .withAmountOfRetries(3)
@@ -68,29 +70,17 @@ class DefaultJobFilterTest {
     }
 
     @Test
-    void testLabelsIsUsedIfProvidedByJobBuilder() {
+    void testAmountOfRetriesExceptionIsThrownIfJobBuilderIsUsedWithAnnotation() {
         Job job = anEnqueuedJob()
-                .withLabels("TestLabel", "Email")
+                .withAmountOfRetries(3)
                 .withJobDetails(jobDetails()
                         .withClassName(TestService.class)
-                        .withMethodName("doWork")
-                        .withJobParameter(2))
+                        .withMethodName("doWorkThatFails"))
                 .build();
 
-        defaultJobFilter.onCreating(job);
-
-        assertThat(job).hasLabels(List.of("TestLabel", "Email"));
-    }
-
-    @Test
-    void testLabelsIsUsedIfProvidedByAnnotation() {
-        Job job = anEnqueuedJob()
-                .withJobDetails(() -> testService.doWorkWithJobAnnotationAndLabels(3, "customer name"))
-                .build();
-
-        defaultJobFilter.onCreating(job);
-
-        assertThat(job).hasLabels(List.of("label-3 - customer name"));
+        assertThatThrownBy(() -> defaultJobFilter.onCreating(job))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("You are combining the JobBuilder with the Job annotation. You can only use one of them.");
     }
 
     @Test
