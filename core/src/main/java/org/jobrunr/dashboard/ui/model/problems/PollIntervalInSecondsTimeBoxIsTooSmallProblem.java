@@ -1,7 +1,6 @@
 package org.jobrunr.dashboard.ui.model.problems;
 
 import org.jobrunr.storage.JobRunrMetadata;
-import org.jobrunr.utils.InstantUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +11,10 @@ public class PollIntervalInSecondsTimeBoxIsTooSmallProblem extends Problem {
     private final ArrayList<JobRunrMetadata> pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet;
 
     protected PollIntervalInSecondsTimeBoxIsTooSmallProblem(List<JobRunrMetadata> pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet) {
-        super(PROBLEM_TYPE, InstantUtils.max(pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet.stream().map(JobRunrMetadata::getCreatedAt)));
+        super(PROBLEM_TYPE);
         this.pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet = new ArrayList<>(pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet);
     }
 
-    @SuppressWarnings("NonApiType")
     public ArrayList<JobRunrMetadata> getPollIntervalInSecondsTimeBoxIsTooSmallMetadataSet() {
         return pollIntervalInSecondsTimeBoxIsTooSmallMetadataSet;
     }
