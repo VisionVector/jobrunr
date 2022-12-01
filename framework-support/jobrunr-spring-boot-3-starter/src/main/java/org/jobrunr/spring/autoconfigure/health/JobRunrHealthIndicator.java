@@ -24,7 +24,7 @@ public class JobRunrHealthIndicator implements HealthIndicator {
                     .up()
                     .withDetail("backgroundJobServer", "disabled");
         } else {
-            final BackgroundJobServer backgroundJobServer = backgroundJobServerProvider.getObject();
+            final BackgroundJobServer backgroundJobServer = backgroundJobServerProvider.getIfAvailable();
             if (backgroundJobServer.isRunning()) {
                 health
                         .up()

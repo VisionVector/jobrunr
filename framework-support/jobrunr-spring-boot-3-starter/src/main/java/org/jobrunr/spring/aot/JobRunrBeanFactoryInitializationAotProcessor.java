@@ -1,49 +1,59 @@
 package org.jobrunr.spring.aot;
 
+import org.jobrunr.configuration.JobRunr;
+import org.jobrunr.dashboard.server.sse.SseExchange;
+import org.jobrunr.dashboard.ui.model.RecurringJobUIModel;
+import org.jobrunr.dashboard.ui.model.VersionUIModel;
 import org.jobrunr.dashboard.ui.model.problems.Problem;
-import org.jobrunr.jobs.annotations.Recurring;
+import org.jobrunr.jobs.AbstractJob;
+import org.jobrunr.jobs.Job;
+import org.jobrunr.jobs.JobDetails;
+import org.jobrunr.jobs.RecurringJob;
+import org.jobrunr.jobs.context.JobDashboardLogger;
+import org.jobrunr.jobs.details.CachingJobDetailsGenerator;
+import org.jobrunr.jobs.filters.ElectStateFilter;
+import org.jobrunr.jobs.filters.JobFilter;
 import org.jobrunr.jobs.lambdas.JobRequestHandler;
-import org.jobrunr.spring.autoconfigure.JobRunrProperties;
-import org.jobrunr.storage.InMemoryStorageProvider;
-import org.jobrunr.storage.StorageProvider;
+import org.jobrunr.jobs.states.*;
+import org.jobrunr.spring.annotations.Recurring;
+import org.jobrunr.storage.*;
 import org.jobrunr.storage.nosql.common.migrations.NoSqlMigration;
 import org.jobrunr.storage.nosql.common.migrations.NoSqlMigrationProvider;
+import org.jobrunr.storage.nosql.elasticsearch.ElasticSearchStorageProvider;
+import org.jobrunr.storage.nosql.elasticsearch.migrations.ElasticSearchMigration;
 import org.jobrunr.storage.nosql.mongo.MongoDBStorageProvider;
 import org.jobrunr.storage.nosql.mongo.migrations.MongoMigration;
+import org.jobrunr.storage.nosql.redis.JedisRedisStorageProvider;
+import org.jobrunr.storage.nosql.redis.LettuceRedisStorageProvider;
+import org.jobrunr.storage.nosql.redis.migrations.JedisRedisMigration;
+import org.jobrunr.storage.nosql.redis.migrations.LettuceRedisMigration;
 import org.jobrunr.storage.sql.SqlStorageProvider;
-import org.jobrunr.utils.GraalVMUtils;
 import org.jobrunr.utils.reflection.ReflectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aot.hint.MemberCategory;
-import org.springframework.aot.hint.ReflectionHints;
 import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotContribution;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.type.MethodMetadata;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 
 import java.lang.reflect.Method;
-import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Stream;
 
 import static java.util.Arrays.stream;
 import static java.util.stream.Collectors.toSet;
-import static org.jobrunr.server.configuration.BackgroundJobServerThreadType.VirtualThreads;
 import static org.jobrunr.utils.CollectionUtils.isNotNullOrEmpty;
 import static org.jobrunr.utils.StringUtils.isNullOrEmpty;
-import static org.jobrunr.utils.VersionNumber.JAVA_VERSION;
 import static org.jobrunr.utils.reflection.ReflectionUtils.findMethod;
 import static org.jobrunr.utils.reflection.ReflectionUtils.toClass;
-import static org.springframework.aot.hint.MemberCategory.DECLARED_CLASSES;
-import static org.springframework.aot.hint.MemberCategory.INVOKE_PUBLIC_METHODS;
 
 public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactoryInitializationAotProcessor {
 
@@ -52,10 +62,9 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
 
     @Override
     public BeanFactoryInitializationAotContribution processAheadOfTime(ConfigurableListableBeanFactory beanFactory) {
-        boolean hasJobSchedulerOrDashboardEnabled = hasJobSchedulerOrDashboardEnabled(beanFactory);
         Set<String> recurringJobClassNames = findAllRecurringJobClassNames(beanFactory);
         Set<String> jobRequestHandlerClassNames = findAllJobRequestHandlerClassNames(beanFactory);
-        if (hasJobSchedulerOrDashboardEnabled || isNotNullOrEmpty(recurringJobClassNames) || isNotNullOrEmpty(jobRequestHandlerClassNames)) {
+        if (isNotNullOrEmpty(recurringJobClassNames) || isNotNullOrEmpty(jobRequestHandlerClassNames)) {
             return (ctx, code) -> {
                 var hints = ctx.getRuntimeHints();
                 registerAllJobRunrClasses(hints);
@@ -66,26 +75,18 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
         return null;
     }
 
-    private boolean hasJobSchedulerOrDashboardEnabled(ConfigurableListableBeanFactory beanFactory) {
-        try {
-            JobRunrProperties bean = beanFactory.getBean(JobRunrProperties.class);
-            return bean.getJobScheduler().isEnabled() || bean.getDashboard().isEnabled();
-        } catch (BeansException e) {
-            return false;
-        }
-    }
-
     private static Set<String> findAllRecurringJobClassNames(ConfigurableListableBeanFactory beanFactory) {
         String[] beanDefinitionNames = beanFactory.getBeanDefinitionNames();
         return stream(beanDefinitionNames)
-                .map(bn -> mapBeanNameToClassName(beanFactory, bn))
+                .map(beanFactory::getBeanDefinition)
+                .map(BeanDefinition::getBeanClassName)
                 .filter(JobRunrBeanFactoryInitializationAotProcessor::isARecurringJob)
                 .collect(toSet());
     }
 
     private static Set<String> findAllJobRequestHandlerClassNames(ConfigurableListableBeanFactory beanFactory) {
         return stream(beanFactory.getBeanNamesForType(JobRequestHandler.class))
-                .map(bn -> mapBeanNameToClassName(beanFactory, bn))
+                .map(bn -> beanFactory.getBeanDefinition(bn).getBeanClassName())
                 .collect(toSet());
     }
 
@@ -111,28 +112,33 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
         registerRequiredResources(hints);
 
         registerAllAssignableTypesOf(hints, Problem.class);
-        registerAllAssignableTypesOf(hints, InMemoryStorageProvider.class);
         registerAllAssignableTypesOf(hints, SqlStorageProvider.class);
         registerAllAssignableTypesOf(hints, NoSqlMigration.class);
         registerAllAssignableTypesOf(hints, NoSqlMigrationProvider.class);
 
+        registerNoSqlStorageProvider(hints, ElasticSearchStorageProvider.class, ElasticSearchMigration.class, "org/jobrunr/storage/nosql/elasticsearch/migrations/*");
         registerNoSqlStorageProvider(hints, MongoDBStorageProvider.class, MongoMigration.class, "org/jobrunr/storage/nosql/mongo/migrations/*");
+        registerNoSqlStorageProvider(hints, JedisRedisStorageProvider.class, JedisRedisMigration.class, "org/jobrunr/storage/nosql/redis/migrations/*");
+        registerNoSqlStorageProvider(hints, LettuceRedisStorageProvider.class, LettuceRedisMigration.class, "org/jobrunr/storage/nosql/redis/migrations/*");
     }
 
     private static void registerRequiredJobRunrClasses(RuntimeHints hints) {
-        ReflectionHints reflectionHints = hints.reflection();
-        GraalVMUtils.JOBRUNR_CLASSES.forEach(clazz -> reflectionHints.registerType(clazz, allMemberCategories));
-        if (VirtualThreads.isSupported(JAVA_VERSION)) {
-            try {
-                hints.reflection()
-                        .registerType(Thread.class, DECLARED_CLASSES, INVOKE_PUBLIC_METHODS)
-                        .registerType(Class.forName("java.lang.Thread$Builder"), allMemberCategories)
-                        .registerType(Executors.class, allMemberCategories)
-                        .registerType(ExecutorService.class, allMemberCategories);
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException("Could not register virtual threads");
-            }
-        }
+        hints.reflection()
+                // primitives
+                .registerType(boolean.class, allMemberCategories).registerType(byte.class, allMemberCategories).registerType(char.class, allMemberCategories).registerType(double.class, allMemberCategories).registerType(float.class, allMemberCategories).registerType(int.class, allMemberCategories).registerType(long.class, allMemberCategories).registerType(short.class, allMemberCategories)
+                // wrapper types
+                .registerType(Boolean.class, allMemberCategories).registerType(Byte.class, allMemberCategories).registerType(Character.class, allMemberCategories).registerType(Double.class, allMemberCategories).registerType(Float.class, allMemberCategories).registerType(Integer.class, allMemberCategories).registerType(Long.class, allMemberCategories).registerType(Short.class, allMemberCategories)
+                // Java core types
+                .registerType(Instant.class, allMemberCategories).registerType(UUID.class, allMemberCategories).registerType(Enum.class, allMemberCategories).registerType(Duration.class, allMemberCategories).registerType(ConcurrentHashMap.class, allMemberCategories).registerType(ConcurrentLinkedQueue.class, allMemberCategories).registerType(Set.class, allMemberCategories).registerType(HashSet.class, allMemberCategories).registerType(List.class, allMemberCategories).registerType(ArrayList.class, allMemberCategories)
+                // JobRunr States
+                .registerType(StateName.class, allMemberCategories).registerType(JobState.class, allMemberCategories).registerType(AbstractJobState.class, allMemberCategories).registerType(ScheduledState.class, allMemberCategories).registerType(EnqueuedState.class, allMemberCategories).registerType(ProcessingState.class, allMemberCategories).registerType(FailedState.class, allMemberCategories).registerType(SucceededState.class, allMemberCategories).registerType(DeletedState.class, allMemberCategories).registerType(JobFilter.class, allMemberCategories).registerType(ElectStateFilter.class, allMemberCategories)
+                // JobRunr Job
+                .registerType(JobRunr.class, allMemberCategories).registerType(AbstractJob.class, allMemberCategories).registerType(RecurringJob.class, allMemberCategories).registerType(Job.class, allMemberCategories).registerType(JobDetails.class, allMemberCategories).registerType(JobNotFoundException.class, allMemberCategories)
+                .registerType(CachingJobDetailsGenerator.class, allMemberCategories)
+                // JobRunr Job Annotations
+                .registerType(org.jobrunr.jobs.annotations.Job.class, allMemberCategories).registerType(Recurring.class, allMemberCategories)
+                // JobRunr Job Dashboard
+                .registerType(JobDashboardLogger.class, allMemberCategories).registerType(JobDashboardLogger.JobDashboardLogLine.class, allMemberCategories).registerType(JobDashboardLogger.JobDashboardLogLines.class, allMemberCategories).registerType(Problem.class, allMemberCategories).registerType(Page.class, allMemberCategories).registerType(BackgroundJobServerStatus.class, allMemberCategories).registerType(JobStats.class, allMemberCategories).registerType(JobStatsExtended.class, allMemberCategories).registerType(PageRequest.class, allMemberCategories).registerType(RecurringJobUIModel.class, allMemberCategories).registerType(VersionUIModel.class, allMemberCategories).registerType(SseExchange.class, allMemberCategories);
     }
 
     private static void registerRequiredResources(RuntimeHints hints) {
@@ -146,7 +152,7 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
 
     private static void registerNoSqlStorageProvider(RuntimeHints runtimeHints, Class<? extends StorageProvider> storageProviderClass, Class<?> migrationProviderClass, String pathToMigrations) {
         boolean isStorageProviderOnClasspath = registerHintByClassName(runtimeHints, storageProviderClass.getName());
-        if (isStorageProviderOnClasspath) {
+        if(isStorageProviderOnClasspath) {
             registerAllAssignableTypesOf(runtimeHints, migrationProviderClass);
             runtimeHints.resources().registerPattern(pathToMigrations);
         }
@@ -169,9 +175,9 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
     }
 
     private static boolean isARecurringJob(String className) {
-        if (isNullOrEmpty(className))
+        if(isNullOrEmpty(className))
             return false;
-        if (className.startsWith("java") || className.startsWith("org.springframework") || className.startsWith("org.jobrunr"))
+        if(className.startsWith("java") || className.startsWith("org.springframework") || className.startsWith("org.jobrunr"))
             return false;
 
         try {
@@ -180,17 +186,6 @@ public class JobRunrBeanFactoryInitializationAotProcessor implements BeanFactory
         } catch (ClassNotFoundException shouldNotHappen) {
             throw new IllegalStateException("Spring provided a className which is not on the classpath", shouldNotHappen);
         }
-    }
-
-    private static String mapBeanNameToClassName(ConfigurableListableBeanFactory beanFactory, String bn) {
-        BeanDefinition beanDefinition = beanFactory.getBeanDefinition(bn);
-        if (beanDefinition instanceof AnnotatedBeanDefinition annotatedBeanDefinition) {
-            MethodMetadata factoryMethodMetadata = annotatedBeanDefinition.getFactoryMethodMetadata();
-            if (factoryMethodMetadata != null) {
-                return factoryMethodMetadata.getReturnTypeName();
-            }
-        }
-        return beanDefinition.getBeanClassName();
     }
 
     private static boolean registerHintByClassName(RuntimeHints runtimeHints, String className) {
