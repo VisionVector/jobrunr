@@ -164,7 +164,7 @@ public class ReflectionUtils {
         return findMethod(clazz, new MethodFinderPredicate(methodName, parameterTypes));
     }
 
-    public static Optional<Method> findMethod(Class<?> clazz, Predicate<Method> predicate) {
+    private static Optional<Method> findMethod(Class<?> clazz, MethodFinderPredicate predicate) {
         final Optional<Method> optionalMethod = stream(clazz.getDeclaredMethods())
                 .filter(predicate)
                 .findFirst();
