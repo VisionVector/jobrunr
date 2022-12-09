@@ -1,5 +1,7 @@
 package org.jobrunr.dashboard;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.jobrunr.SevereJobRunrException;
 import org.jobrunr.configuration.JobRunr;
 import org.jobrunr.jobs.context.JobContext;
@@ -16,17 +18,17 @@ import org.jobrunr.stubs.TestService;
 import org.jobrunr.utils.diagnostics.DiagnosticsBuilder;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
 
+import javax.sql.DataSource;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
+import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 
-import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.MINUTES;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.*;
 import static org.jobrunr.jobs.JobTestBuilder.aJob;
+import static org.jobrunr.scheduling.RecurringJobBuilder.aRecurringJob;
 import static org.jobrunr.utils.diagnostics.DiagnosticsBuilder.diagnostics;
 
 /**
@@ -35,7 +37,9 @@ import static org.jobrunr.utils.diagnostics.DiagnosticsBuilder.diagnostics;
 public class FrontEndDevelopment {
 
     public static void main(String[] args) throws InterruptedException {
+        TestService testService = new TestService();
         StorageProvider storageProvider = new InMemoryStorageProvider();
+        //final StorageProvider storageProvider = SqlStorageProviderFactory.using(getMariaDBDataSource());
         storageProvider.setJobMapper(new JobMapper(new JacksonJsonMapper()));
 
         StubDataProvider.using(storageProvider)
@@ -43,9 +47,11 @@ public class FrontEndDevelopment {
                 //.addALotOfEnqueuedJobsThatTakeSomeTime()
                 .addSomeRecurringJobs();
 
-        storageProvider.save(aJob().withJobDetails(classThatDoesNotExistJobDetails()).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
-        storageProvider.save(aJob().withJobDetails(methodThatDoesNotExistJobDetails()).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
-        storageProvider.save(aJob().withJobDetails(jobParameterThatDoesNotExistJobDetails()).withState(new ScheduledState(Instant.now().plus(1, MINUTES))).build());
+        int i = 0;
+        Set<String> tooManyLabels = Set.of("Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i), "Label" + (++i));
+        storageProvider.save(aJob().withJobDetails(classThatDoesNotExistJobDetails()).withLabels(tooManyLabels).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
+        storageProvider.save(aJob().withJobDetails(methodThatDoesNotExistJobDetails()).withLabels(Set.of("test")).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
+        storageProvider.save(aJob().withJobDetails(jobParameterThatDoesNotExistJobDetails()).withLabels(Set.of("Failed Job", "Missing job parameter")).withState(new ScheduledState(Instant.now().plus(1, MINUTES))).build());
 
         JobRunr
                 .configure()
@@ -54,10 +60,18 @@ public class FrontEndDevelopment {
                 .useBackgroundJobServer()
                 .initialize();
 
-        BackgroundJob.<TestService>scheduleRecurrently("Github-75", Cron.daily(18, 4),
-                x -> x.doWorkThatTakesLong(JobContext.Null));
+        BackgroundJob.createRecurrently(
+                aRecurringJob()
+                        .withId("Github-75")
+                        .withLabels("Triggered by someone", "Long", "provided Id")
+                        .withCron(Cron.daily(18, 4))
+                        .withDetails(() -> testService.doWorkThatTakesLong(JobContext.Null)));
 
-        BackgroundJob.<TestService>scheduleRecurrently(Duration.ofMinutes(1), x -> x.doWorkThatTakesLong(JobContext.Null));
+        BackgroundJob.createRecurrently(
+                aRecurringJob()
+                        .withLabels(Set.of("Recurring", "Long"))
+                        .withDuration(Duration.ofMinutes(1))
+                        .withDetails(() -> testService.doWorkThatTakesLong(JobContext.Null)));
 
         DashboardNotificationManager dashboardNotificationManager = new DashboardNotificationManager(JobRunr.getBackgroundJobServer().getId(), storageProvider);
         new Timer().schedule(new TimerTask() {
@@ -94,5 +108,14 @@ public class FrontEndDevelopment {
         public DiagnosticsBuilder getDiagnosticsInfo() {
             return diagnostics().withTitle("Title").withLine("Text").withException(new RuntimeException());
         }
+    }
+
+    protected static DataSource getMariaDBDataSource() {
+        HikariConfig config = new HikariConfig();
+        config.setMaximumPoolSize(84);
+        config.setJdbcUrl("jdbc:mariadb://localhost:3306/mysql?rewriteBatchedStatements=true&useBulkStmts=false");
+        config.setUsername("root");
+        config.setPassword("mysql");
+        return new HikariDataSource(config);
     }
 }
