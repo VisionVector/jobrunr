@@ -18,25 +18,14 @@ import java.util.*;
 import static java.time.Duration.ofMillis;
 import static java.time.Instant.now;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.*;
-import static org.jobrunr.storage.BackgroundJobServerStatusTestBuilder.DEFAULT_SERVER_NAME;
-import static org.jobrunr.utils.reflection.ReflectionUtils.cast;
-import static org.jobrunr.utils.CollectionUtils.asSet;
 import static org.mockito.internal.util.reflection.Whitebox.getInternalState;
 import static org.mockito.internal.util.reflection.Whitebox.setInternalState;
 
 public class JobTestBuilder {
 
-    public static List<Job>[] emptyJobList() {
-        List<Job>[] result = cast(new ArrayList[1]);
-        result[0] = new ArrayList<>();
-        return result;
-    }
-
     private UUID id;
     private Integer version;
     private String name;
-    private Integer amountOfRetries;
-    private Set<String> labels;
     private JobDetails jobDetails;
     private List<JobState> states = new ArrayList<>();
     private Map<String, Object> metadata = new HashMap<>();
@@ -85,7 +74,7 @@ public class JobTestBuilder {
     }
 
     public static JobTestBuilder aJobInProgress() {
-        return anEnqueuedJob().withState(new ProcessingState(UUID.randomUUID(), DEFAULT_SERVER_NAME));
+        return anEnqueuedJob().withState(new ProcessingState(UUID.randomUUID()));
     }
 
     public static JobTestBuilder aScheduledJob() {
@@ -98,7 +87,7 @@ public class JobTestBuilder {
         return anEnqueuedJob()
                 .withName("a failed job")
                 .withJobDetails(systemOutPrintLnJobDetails("a test"))
-                .withState(new ProcessingState(UUID.randomUUID(), DEFAULT_SERVER_NAME))
+                .withState(new ProcessingState(UUID.randomUUID()))
                 .withState(new FailedState("a message", new IllegalStateException()));
     }
 
@@ -106,7 +95,7 @@ public class JobTestBuilder {
         return anEnqueuedJob()
                 .withName("a succeeded job")
                 .withJobDetails(systemOutPrintLnJobDetails("a test"))
-                .withState(new ProcessingState(UUID.randomUUID(), DEFAULT_SERVER_NAME))
+                .withState(new ProcessingState(UUID.randomUUID()))
                 .withState(new SucceededState(Duration.of(230, ChronoUnit.SECONDS), Duration.ofSeconds(10L, 7345L)));
     }
 
@@ -126,9 +115,9 @@ public class JobTestBuilder {
         UUID serverId = UUID.randomUUID();
         for (int i = 0; i < 4; i++) {
             jobTestBuilder.withState(new EnqueuedState());
-            jobTestBuilder.withState(new ProcessingState(serverId, DEFAULT_SERVER_NAME));
+            jobTestBuilder.withState(new ProcessingState(serverId));
             jobTestBuilder.withState(new FailedState("An exception occurred", new IllegalStateException()));
-            if (i < 3) {
+            if(i < 3) {
                 jobTestBuilder.withState(new ScheduledState(now().minusSeconds((10 - i) * 60 * 60), "Retry attempt " + (i + 1) + " of " + 10));
             }
         }
@@ -146,9 +135,9 @@ public class JobTestBuilder {
         UUID serverId = UUID.randomUUID();
         for (int i = 0; i < 11; i++) {
             jobTestBuilder.withState(new EnqueuedState());
-            jobTestBuilder.withState(new ProcessingState(serverId, DEFAULT_SERVER_NAME));
+            jobTestBuilder.withState(new ProcessingState(serverId));
             jobTestBuilder.withState(new FailedState("An exception occurred", new IllegalStateException()));
-            if (i < 10) {
+            if(i < 10) {
                 jobTestBuilder.withState(new ScheduledState(now().minusSeconds((10 - i) * 60 * 60), "Retry attempt " + (i + 1) + " of " + 10));
             }
         }
@@ -177,20 +166,6 @@ public class JobTestBuilder {
 
     public JobTestBuilder withName(String name) {
         this.name = name;
-        return this;
-    }
-
-    public JobTestBuilder withAmountOfRetries(int amountOfRetries) {
-        this.amountOfRetries = amountOfRetries;
-        return this;
-    }
-
-    public JobTestBuilder withLabels(String... labels) {
-        return withLabels(asSet(labels));
-    }
-
-    public JobTestBuilder withLabels(Set<String> labels) {
-        this.labels = labels;
         return this;
     }
 
@@ -246,7 +221,7 @@ public class JobTestBuilder {
     }
 
     public JobTestBuilder withProcessingState() {
-        return withState(new ProcessingState(UUID.randomUUID(), DEFAULT_SERVER_NAME));
+        return withState(new ProcessingState(UUID.randomUUID()));
     }
 
     public JobTestBuilder withSucceededState() {
@@ -283,12 +258,6 @@ public class JobTestBuilder {
         if (locker != null) {
             Whitebox.setInternalState(job, "locker", locker);
         }
-        if (amountOfRetries != null) {
-            job.setAmountOfRetries(amountOfRetries);
-        }
-        if (labels != null) {
-            job.setLabels(labels);
-        }
         job.setJobName(name);
         job.getMetadata().putAll(metadata);
 
@@ -296,4 +265,6 @@ public class JobTestBuilder {
         jobHistory.addAll(states);
         return job;
     }
+
+
 }
