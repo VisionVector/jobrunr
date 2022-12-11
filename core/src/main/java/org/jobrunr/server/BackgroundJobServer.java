@@ -105,6 +105,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
                 isRunning = true;
                 startZooKeepers();
                 startWorkers();
+                runStartupTasks();
             }
         }
     }
@@ -162,9 +163,6 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         this.isMaster = isMaster;
         if (isMaster != null) {
             LOGGER.info("JobRunr BackgroundJobServer ({}) using {} and {} BackgroundJobPerformers started successfully", getId(), storageProvider.getName(), workDistributionStrategy.getWorkerCount());
-            if(isMaster) {
-                runStartupTasks();
-            }
         } else {
             LOGGER.error("JobRunr BackgroundJobServer failed to start");
         }
@@ -178,8 +176,8 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
 
     public BackgroundJobServerStatus getServerStatus() {
         return new BackgroundJobServerStatus(
-                backgroundJobServerId, configuration.getName(), workDistributionStrategy.getWorkerCount(),
-                configuration.getPollIntervalInSeconds(), configuration.getDeleteSucceededJobsAfter(), configuration.getPermanentlyDeleteDeletedJobsAfter(),
+                backgroundJobServerId, workDistributionStrategy.getWorkerCount(),
+                configuration.pollIntervalInSeconds, configuration.deleteSucceededJobsAfter, configuration.permanentlyDeleteDeletedJobsAfter,
                 firstHeartbeat, Instant.now(), isRunning, jobServerStats.getSystemTotalMemory(), jobServerStats.getSystemFreeMemory(),
                 jobServerStats.getSystemCpuLoad(), jobServerStats.getProcessMaxMemory(), jobServerStats.getProcessFreeMemory(),
                 jobServerStats.getProcessAllocatedMemory(), jobServerStats.getProcessCpuLoad()
@@ -214,7 +212,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         this.jobDefaultFilters.addAll(jobFilters);
     }
 
-    public JobDefaultFilters getJobFilters() {
+    JobDefaultFilters getJobFilters() {
         return jobDefaultFilters;
     }
 
@@ -226,7 +224,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
                 .orElseThrow(() -> problematicConfigurationException("Could not find a BackgroundJobRunner: either no JobActivator is registered, your Background Job Class is not registered within the IoC container or your Job does not have a default no-arg constructor."));
     }
 
-    public void processJob(Job job) {
+    void processJob(Job job) {
         BackgroundJobPerformer backgroundJobPerformer = backgroundJobPerformerFactory.newBackgroundJobPerformer(this, job);
         jobExecutor.execute(backgroundJobPerformer);
         LOGGER.debug("Submitted BackgroundJobPerformer for job {} to executor service", job.getId());
@@ -256,8 +254,8 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         zookeeperThreadPool = new ScheduledThreadPoolJobRunrExecutor(2, "backgroundjob-zookeeper-pool");
         // why fixedDelay: in case of long stop-the-world garbage collections, the zookeeper tasks will queue up
         // and all will be launched one after another
-        zookeeperThreadPool.scheduleWithFixedDelay(serverZooKeeper, 0, configuration.getPollIntervalInSeconds(), TimeUnit.SECONDS);
-        zookeeperThreadPool.scheduleWithFixedDelay(jobZooKeeper, 1, configuration.getPollIntervalInSeconds(), TimeUnit.SECONDS);
+        zookeeperThreadPool.scheduleWithFixedDelay(serverZooKeeper, 0, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
+        zookeeperThreadPool.scheduleWithFixedDelay(jobZooKeeper, 1, configuration.pollIntervalInSeconds, TimeUnit.SECONDS);
         zookeeperThreadPool.scheduleWithFixedDelay(new CheckForNewJobRunrVersion(this), 1, 8, TimeUnit.HOURS);
     }
 
@@ -323,7 +321,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     private WorkDistributionStrategy createWorkDistributionStrategy(BackgroundJobServerConfiguration configuration) {
-        return configuration.getBackgroundJobServerWorkerPolicy().toWorkDistributionStrategy(this);
+        return configuration.backgroundJobServerWorkerPolicy.toWorkDistributionStrategy(this);
     }
 
     private BackgroundJobPerformerFactory loadBackgroundJobPerformerFactory() {
@@ -336,8 +334,9 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     private JobRunrExecutor loadJobRunrExecutor() {
         ServiceLoader<JobRunrExecutor> serviceLoader = ServiceLoader.load(JobRunrExecutor.class);
         return stream(spliteratorUnknownSize(serviceLoader.iterator(), Spliterator.ORDERED), false)
-                .min((a, b) -> compare(b.getPriority(), a.getPriority()))
-                .orElseGet(() -> new ScheduledThreadPoolJobRunrExecutor(workDistributionStrategy.getWorkerCount(), "backgroundjob-worker-pool"));
+                .sorted((a, b) -> compare(b.getPriority(), a.getPriority()))
+                .findFirst()
+                .orElse(new ScheduledThreadPoolJobRunrExecutor(workDistributionStrategy.getWorkerCount(), "backgroundjob-worker-pool"));
     }
 
     private static class BackgroundJobServerLifecycleLock implements AutoCloseable {
