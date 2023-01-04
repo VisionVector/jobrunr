@@ -1,13 +1,13 @@
 package org.jobrunr.jobs;
 
 import org.assertj.core.data.Offset;
+import org.jobrunr.jobs.context.JobDashboardLogger;
 import org.jobrunr.jobs.states.EnqueuedState;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.jobs.states.ScheduledState;
 import org.jobrunr.jobs.states.SucceededState;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.storage.ConcurrentJobModificationException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -21,19 +21,12 @@ import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobDetails;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.systemOutPrintLnJobDetails;
 import static org.jobrunr.jobs.JobTestBuilder.*;
-import static org.jobrunr.storage.BackgroundJobServerStatusTestBuilder.aDefaultBackgroundJobServerStatus;
-import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class JobTest {
 
     @Mock
     private BackgroundJobServer backgroundJobServer;
-
-    @BeforeEach
-    void setUpBackgroundJobServer() {
-        lenient().when(backgroundJobServer.getServerStatus()).thenReturn(aDefaultBackgroundJobServerStatus().build());
-    }
 
     @Test
     void ifIdIsNullAnIdIsCreated() {
@@ -89,7 +82,7 @@ class JobTest {
         Job job = aJob()
                 .withState(new ScheduledState(Instant.now()), Instant.now().minusSeconds(600))
                 .withState(new EnqueuedState(), Instant.now().minusSeconds(60))
-                .withState(new ProcessingState(backgroundJobServer), Instant.now().minusSeconds(10))
+                .withState(new ProcessingState(backgroundJobServer.getId()), Instant.now().minusSeconds(10))
                 .build();
         job.updateProcessing();
         job.succeeded();
@@ -104,7 +97,7 @@ class JobTest {
         Job job = aJobInProgress().withMetadata("key", "value").build();
         assertThat(job).hasMetadata("key", "value");
 
-        job.failed("En exception occurred", new RuntimeException("boem"));
+        job.failed("En exception occured", new RuntimeException("boem"));
         assertThat(job).hasMetadata("key", "value");
 
         job.scheduleAt(Instant.now(), "failure before");
@@ -119,7 +112,7 @@ class JobTest {
         Job job = aJobInProgress().withMetadata("key", "value").build();
         assertThat(job).hasMetadata("key", "value");
 
-        job.failed("En exception occurred", new RuntimeException("boem"));
+        job.failed("En exception occured", new RuntimeException("boem"));
         assertThat(job).hasMetadata("key", "value");
 
         job.scheduleAt(Instant.now(), "failure before");
@@ -127,5 +120,34 @@ class JobTest {
 
         job.delete("From UI");
         assertThat(job).hasNoMetadata();
+    }
+
+    @Test
+    void jobLoggingAndProgressIsNotClearedIfMoreThan10Retries() {
+        Job job = anEnqueuedJob().build();
+        for(int i = 0; i < 10; i++) {
+            job.startProcessingOn(backgroundJobServer);
+
+            JobDashboardLogger jobDashboardLogger = new JobDashboardLogger(job);
+            jobDashboardLogger.info("Message " + i);
+
+            job.failed("Job failed", new IllegalStateException("Not important"));
+            job.scheduleAt(Instant.now(), "Retry");
+            job.enqueue();
+        }
+
+        job.startProcessingOn(backgroundJobServer);
+        job.succeeded();
+        assertThat(job)
+                .hasMetadata("jobRunrDashboardLog-2")
+                .hasMetadata("jobRunrDashboardLog-6")
+                .hasMetadata("jobRunrDashboardLog-10")
+                .hasMetadata("jobRunrDashboardLog-14")
+                .hasMetadata("jobRunrDashboardLog-18")
+                .hasMetadata("jobRunrDashboardLog-22")
+                .hasMetadata("jobRunrDashboardLog-26")
+                .hasMetadata("jobRunrDashboardLog-30")
+                .hasMetadata("jobRunrDashboardLog-34")
+                .hasMetadata("jobRunrDashboardLog-38");
     }
 }
