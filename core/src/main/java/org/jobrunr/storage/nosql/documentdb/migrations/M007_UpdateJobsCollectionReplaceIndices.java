@@ -7,13 +7,8 @@ import org.bson.Document;
 import org.jobrunr.storage.StorageProviderUtils.Jobs;
 import org.jobrunr.storage.nosql.mongo.migrations.MongoMigration;
 
-import static com.mongodb.client.model.Indexes.ascending;
-import static com.mongodb.client.model.Indexes.compoundIndex;
-import static com.mongodb.client.model.Indexes.descending;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs.FIELD_RECURRING_JOB_ID;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs.FIELD_SCHEDULED_AT;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs.FIELD_STATE;
-import static org.jobrunr.storage.StorageProviderUtils.Jobs.FIELD_UPDATED_AT;
+import static com.mongodb.client.model.Indexes.*;
+import static org.jobrunr.storage.StorageProviderUtils.Jobs.*;
 import static org.jobrunr.storage.StorageProviderUtils.elementPrefixer;
 
 public class M007_UpdateJobsCollectionReplaceIndices extends MongoMigration {
@@ -24,23 +19,23 @@ public class M007_UpdateJobsCollectionReplaceIndices extends MongoMigration {
 
         MongoCollection<Document> jobCollection = jobrunrDatabase.getCollection(collectionName, Document.class);
 
-        dropIndexes(jobCollection);
+        jobCollection.dropIndexes();
 
         // idx for recurring jobs that need to be fetched by JobZooKeeper ProcessRecurringJobsTask
-        createIndex(jobCollection,
+        jobCollection.createIndex(
                 compoundIndex(ascending(FIELD_STATE), ascending(FIELD_RECURRING_JOB_ID)),
                 new IndexOptions().name("recurringJobPartialIdx"));
 
         // idx for scheduled jobs that need to be fetched by JobZooKeeper ProcessScheduledJobsTask
-        createIndex(jobCollection,
+        jobCollection.createIndex(
                 compoundIndex(ascending(FIELD_STATE), ascending(FIELD_SCHEDULED_AT)),
                 new IndexOptions().name("scheduledPartialIdx"));
 
         // idx for UI by state and DistinctJobSignatures
-        createIndex(jobCollection,
+        jobCollection.createIndex(
                 compoundIndex(ascending(FIELD_STATE), ascending(FIELD_UPDATED_AT)),
                 new IndexOptions().name("jobsByStateUpdatedAtAscIdx"));
-        createIndex(jobCollection,
+        jobCollection.createIndex(
                 compoundIndex(ascending(FIELD_STATE), descending(FIELD_UPDATED_AT)),
                 new IndexOptions().name("jobsByStateUpdatedAtDescIdx"));
     }
