@@ -101,7 +101,7 @@ const JobView = (props) => {
     }
 
     const deleteJob = () => {
-        fetch(`/api/jobs/${jobId}`, {
+        fetch(`/api/jobs/${props.match.params.id}`, {
             method: 'DELETE',
         })
             .then(res => {
@@ -114,7 +114,7 @@ const JobView = (props) => {
             .catch(error => console.error(error));
     };
     const requeueJob = () => {
-        fetch(`/api/jobs/${jobId}/requeue`, {
+        fetch(`/api/jobs/${props.match.params.id}/requeue`, {
             method: 'POST',
         })
             .then(res => {
