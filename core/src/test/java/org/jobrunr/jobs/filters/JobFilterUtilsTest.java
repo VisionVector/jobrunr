@@ -1,60 +1,42 @@
 package org.jobrunr.jobs.filters;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.server.BackgroundJobServer;
-import org.jobrunr.server.LogAllStateChangesFilter;
-import org.jobrunr.stubs.Mocks;
+import org.jobrunr.server.BackgroundJobTestFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
 import static org.jobrunr.JobRunrAssertions.assertThat;
-import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
+import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
 
-@ExtendWith(MockitoExtension.class)
 class JobFilterUtilsTest {
 
-    private LogAllStateChangesFilter logAllStateChangesFilter;
+    private BackgroundJobTestFilter backgroundJobTestFilter;
     private JobFilterUtils jobFilterUtils;
-
-    private BackgroundJobServer backgroundJobServer = Mocks.ofBackgroundJobServer();
 
     @BeforeEach
     void setUpJobFilterUtils() {
-        logAllStateChangesFilter = new LogAllStateChangesFilter();
-        JobDefaultFilters jobDefaultFilters = new JobDefaultFilters(logAllStateChangesFilter);
+        backgroundJobTestFilter = new BackgroundJobTestFilter();
+        JobDefaultFilters jobDefaultFilters = new JobDefaultFilters(backgroundJobTestFilter);
         jobFilterUtils = new JobFilterUtils(jobDefaultFilters);
     }
 
     @Test
-    void jobFiltersAreExecutedIfJobHasStateChange() {
-        // GIVEN
-        Job aJob = anEnqueuedJob().build();
-        aJob.getStateChangesForJobFilters(); // clear
+    void ifExecuteJobServerFilterIsTrueOnStateAppliedFilterIsInvoked() {
+        Job aJobInProgress = aJobInProgress().build();
 
-        // WHEN
-        aJob.startProcessingOn(backgroundJobServer);
-        jobFilterUtils.runOnStateAppliedFilters(List.of(aJob));
+        jobFilterUtils.runOnStateAppliedFilters(List.of(aJobInProgress), true);
 
-        // THEN
-        assertThat(logAllStateChangesFilter.getStateChanges(aJob)).containsExactly("ENQUEUED->PROCESSING");
+        assertThat(backgroundJobTestFilter.stateChanges).containsExactly("ENQUEUED->PROCESSING");
     }
 
     @Test
-    void jobFiltersAreNotAppliedIfJobHasNoStateChange() {
-        // GIVEN
-        Job aJob = anEnqueuedJob().build();
-        aJob.startProcessingOn(backgroundJobServer);
-        aJob.getStateChangesForJobFilters();  // clear
+    void ifExecuteJobServerFilterIsFalseOnStateAppliedFilterIsNotInvoked() {
+        Job aJobInProgress = aJobInProgress().build();
 
-        // WHEN
-        aJob.updateProcessing();
-        jobFilterUtils.runOnStateAppliedFilters(List.of(aJob));
+        jobFilterUtils.runOnStateAppliedFilters(List.of(aJobInProgress), false);
 
-        // THEN
-        assertThat(logAllStateChangesFilter.getStateChanges(aJob)).isEmpty();
+        assertThat(backgroundJobTestFilter.stateChanges).isEmpty();
     }
 }
