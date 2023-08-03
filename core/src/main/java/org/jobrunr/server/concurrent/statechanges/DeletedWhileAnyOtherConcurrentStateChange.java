@@ -2,18 +2,18 @@ package org.jobrunr.server.concurrent.statechanges;
 
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.states.StateName;
-import org.jobrunr.server.JobSteward;
+import org.jobrunr.server.JobZooKeeper;
 import org.jobrunr.server.concurrent.ConcurrentJobModificationResolveResult;
 
 import static org.jobrunr.JobRunrException.shouldNotHappenException;
 
 public class DeletedWhileAnyOtherConcurrentStateChange extends AbstractAllowedConcurrentStateChange {
 
-    private final JobSteward jobSteward;
+    private final JobZooKeeper jobZooKeeper;
 
-    public DeletedWhileAnyOtherConcurrentStateChange(JobSteward jobSteward) {
+    public DeletedWhileAnyOtherConcurrentStateChange(JobZooKeeper jobZooKeeper) {
         super(null, StateName.DELETED);
-        this.jobSteward = jobSteward;
+        this.jobZooKeeper = jobZooKeeper;
     }
 
     @Override
@@ -29,7 +29,7 @@ public class DeletedWhileAnyOtherConcurrentStateChange extends AbstractAllowedCo
             throw shouldNotHappenException("Should not happen as matches filter should be filtering out this StateChangeFilter");
         } else if (localJob.getState() == StateName.PROCESSING && storageProviderJob.getState() == StateName.DELETED) {
             localJob.delete("Job is already deleted in StorageProvider");
-            final Thread threadProcessingJob = jobSteward.getThreadProcessingJob(localJob);
+            final Thread threadProcessingJob = jobZooKeeper.getThreadProcessingJob(localJob);
             if (threadProcessingJob != null) {
                 threadProcessingJob.interrupt();
             }

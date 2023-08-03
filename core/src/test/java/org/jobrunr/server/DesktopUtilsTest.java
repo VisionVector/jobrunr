@@ -9,11 +9,7 @@ class DesktopUtilsTest {
     @Test
     void testSupportSystemSleepDetection() {
         boolean supportsSystemSleepDetection = DesktopUtils.systemSupportsSleepDetection();
-        if (System.getenv("CI") != null) {
-            assertThat(supportsSystemSleepDetection).isFalse();
-        } else {
-            assertThat(supportsSystemSleepDetection).isTrue();
-        }
+        assertThat(supportsSystemSleepDetection).isTrue();
     }
 
 }
