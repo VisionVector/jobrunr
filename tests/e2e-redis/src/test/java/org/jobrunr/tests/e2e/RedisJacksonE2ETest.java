@@ -1,18 +1,13 @@
 package org.jobrunr.tests.e2e;
 
 import org.jobrunr.storage.StorageProvider;
-import org.junit.jupiter.api.Disabled;
-import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.jobrunr.utils.reflection.ReflectionUtils.classExists;
-
 @Testcontainers
-public class RedisJacksonE2ETest extends AbstractE2EJacksonTest {
+public class RedisJacksonE2ETest extends AbstractE2ETest {
 
     private static final Network network = Network.newNetwork();
 
@@ -23,7 +18,7 @@ public class RedisJacksonE2ETest extends AbstractE2EJacksonTest {
             .withExposedPorts(6379);
 
     @Container
-    private static final RedisJacksonBackgroundJobContainer backgroundJobServer = new RedisJacksonBackgroundJobContainer(redisContainer, network);
+    private static final RedisBackgroundJobContainer backgroundJobServer = new RedisBackgroundJobContainer(redisContainer, network);
 
     @Override
     protected StorageProvider getStorageProviderForClient() {
@@ -35,10 +30,4 @@ public class RedisJacksonE2ETest extends AbstractE2EJacksonTest {
         return backgroundJobServer;
     }
 
-    @Disabled("Gson is dependency from Jedis")
-    @Test
-    void onlyJacksonIsOnClasspath() {
-        assertThat(classExists("com.fasterxml.jackson.databind.ObjectMapper")).isTrue();
-        assertThat(classExists("com.google.gson.Gson")).isFalse();
-    }
 }
