@@ -31,17 +31,14 @@ import static org.jobrunr.utils.reflection.ReflectionUtils.newInstance;
 public class JobRunrProducer {
 
     @Inject
-    JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
-
-    @Inject
-    JobRunrRuntimeConfiguration jobRunrRuntimeConfiguration;
+    JobRunrConfiguration configuration;
 
     @Produces
     @DefaultBean
     @Singleton
     public JobScheduler jobScheduler(StorageProvider storageProvider) {
-        if (jobRunrBuildTimeConfiguration.jobScheduler.enabled) {
-            final JobDetailsGenerator jobDetailsGenerator = newInstance(jobRunrRuntimeConfiguration.jobScheduler.jobDetailsGenerator.orElse(CachingJobDetailsGenerator.class.getName()));
+        if (configuration.jobScheduler.enabled) {
+            final JobDetailsGenerator jobDetailsGenerator = newInstance(configuration.jobScheduler.jobDetailsGenerator.orElse(CachingJobDetailsGenerator.class.getName()));
             return new JobScheduler(storageProvider, jobDetailsGenerator, emptyList());
         }
         return null;
@@ -51,7 +48,7 @@ public class JobRunrProducer {
     @DefaultBean
     @Singleton
     public JobRequestScheduler jobRequestScheduler(StorageProvider storageProvider) {
-        if (jobRunrBuildTimeConfiguration.jobScheduler.enabled) {
+        if (configuration.jobScheduler.enabled) {
             return new JobRequestScheduler(storageProvider, emptyList());
         }
         return null;
@@ -61,16 +58,16 @@ public class JobRunrProducer {
     @DefaultBean
     @Singleton
     BackgroundJobServerConfiguration backgroundJobServerConfiguration() {
-        if (jobRunrBuildTimeConfiguration.backgroundJobServer.enabled) {
+        if (configuration.backgroundJobServer.enabled) {
             final BackgroundJobServerConfiguration backgroundJobServerConfiguration = usingStandardBackgroundJobServerConfiguration();
-            jobRunrRuntimeConfiguration.backgroundJobServer.name.ifPresent(backgroundJobServerConfiguration::andName);
-            jobRunrRuntimeConfiguration.backgroundJobServer.pollIntervalInSeconds.ifPresent(backgroundJobServerConfiguration::andPollIntervalInSeconds);
-            jobRunrRuntimeConfiguration.backgroundJobServer.workerCount.ifPresent(backgroundJobServerConfiguration::andWorkerCount);
-            jobRunrRuntimeConfiguration.backgroundJobServer.deleteSucceededJobsAfter.ifPresent(backgroundJobServerConfiguration::andDeleteSucceededJobsAfter);
-            jobRunrRuntimeConfiguration.backgroundJobServer.permanentlyDeleteDeletedJobsAfter.ifPresent(backgroundJobServerConfiguration::andPermanentlyDeleteDeletedJobsAfter);
-            jobRunrRuntimeConfiguration.backgroundJobServer.scheduledJobsRequestSize.ifPresent(backgroundJobServerConfiguration::andScheduledJobsRequestSize);
-            jobRunrRuntimeConfiguration.backgroundJobServer.orphanedJobsRequestSize.ifPresent(backgroundJobServerConfiguration::andOrphanedJobsRequestSize);
-            jobRunrRuntimeConfiguration.backgroundJobServer.succeededsJobRequestSize.ifPresent(backgroundJobServerConfiguration::andSucceededJobsRequestSize);
+            configuration.backgroundJobServer.name.ifPresent(backgroundJobServerConfiguration::andName);
+            configuration.backgroundJobServer.pollIntervalInSeconds.ifPresent(backgroundJobServerConfiguration::andPollIntervalInSeconds);
+            configuration.backgroundJobServer.workerCount.ifPresent(backgroundJobServerConfiguration::andWorkerCount);
+            configuration.backgroundJobServer.deleteSucceededJobsAfter.ifPresent(backgroundJobServerConfiguration::andDeleteSucceededJobsAfter);
+            configuration.backgroundJobServer.permanentlyDeleteDeletedJobsAfter.ifPresent(backgroundJobServerConfiguration::andPermanentlyDeleteDeletedJobsAfter);
+            configuration.backgroundJobServer.scheduledJobsRequestSize.ifPresent(backgroundJobServerConfiguration::andScheduledJobsRequestSize);
+            configuration.backgroundJobServer.orphanedJobsRequestSize.ifPresent(backgroundJobServerConfiguration::andOrphanedJobsRequestSize);
+            configuration.backgroundJobServer.succeededsJobRequestSize.ifPresent(backgroundJobServerConfiguration::andSucceededJobsRequestSize);
             return backgroundJobServerConfiguration;
         }
         return null;
@@ -80,9 +77,9 @@ public class JobRunrProducer {
     @DefaultBean
     @Singleton
     BackgroundJobServer backgroundJobServer(StorageProvider storageProvider, JsonMapper jobRunrJsonMapper, JobActivator jobActivator, BackgroundJobServerConfiguration backgroundJobServerConfiguration) {
-        if (jobRunrBuildTimeConfiguration.backgroundJobServer.enabled) {
-            int defaultNbrOfRetries = jobRunrRuntimeConfiguration.jobs.defaultNumberOfRetries.orElse(RetryFilter.DEFAULT_NBR_OF_RETRIES);
-            int retryBackOffTimeSeed = jobRunrRuntimeConfiguration.jobs.retryBackOffTimeSeed.orElse(RetryFilter.DEFAULT_BACKOFF_POLICY_TIME_SEED);
+        if (configuration.backgroundJobServer.enabled) {
+            int defaultNbrOfRetries = configuration.jobs.defaultNumberOfRetries.orElse(RetryFilter.DEFAULT_NBR_OF_RETRIES);
+            int retryBackOffTimeSeed = configuration.jobs.retryBackOffTimeSeed.orElse(RetryFilter.DEFAULT_BACKOFF_POLICY_TIME_SEED);
             BackgroundJobServer backgroundJobServer = new BackgroundJobServer(storageProvider, jobRunrJsonMapper, jobActivator, backgroundJobServerConfiguration);
             backgroundJobServer.setJobFilters(singletonList(new RetryFilter(defaultNbrOfRetries, retryBackOffTimeSeed)));
             return backgroundJobServer;
@@ -94,13 +91,13 @@ public class JobRunrProducer {
     @DefaultBean
     @Singleton
     JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration() {
-        if (jobRunrBuildTimeConfiguration.dashboard.enabled) {
+        if (configuration.dashboard.enabled) {
             final JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration = usingStandardDashboardConfiguration();
-            jobRunrRuntimeConfiguration.dashboard.port.ifPresent(dashboardWebServerConfiguration::andPort);
-            if (jobRunrRuntimeConfiguration.dashboard.username.isPresent() && jobRunrRuntimeConfiguration.dashboard.password.isPresent()) {
-                dashboardWebServerConfiguration.andBasicAuthentication(jobRunrRuntimeConfiguration.dashboard.username.get(), jobRunrRuntimeConfiguration.dashboard.password.get());
+            configuration.dashboard.port.ifPresent(dashboardWebServerConfiguration::andPort);
+            if (configuration.dashboard.username.isPresent() && configuration.dashboard.password.isPresent()) {
+                dashboardWebServerConfiguration.andBasicAuthentication(configuration.dashboard.username.get(), configuration.dashboard.password.get());
             }
-            dashboardWebServerConfiguration.andAllowAnonymousDataUsage(jobRunrRuntimeConfiguration.miscellaneous.allowAnonymousDataUsage);
+            dashboardWebServerConfiguration.andAllowAnonymousDataUsage(configuration.miscellaneous.allowAnonymousDataUsage);
             return dashboardWebServerConfiguration;
         }
         return null;
@@ -110,7 +107,7 @@ public class JobRunrProducer {
     @DefaultBean
     @Singleton
     JobRunrDashboardWebServer dashboardWebServer(StorageProvider storageProvider, JsonMapper jobRunrJsonMapper, JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration) {
-        if (jobRunrBuildTimeConfiguration.dashboard.enabled) {
+        if (configuration.dashboard.enabled) {
             return new JobRunrDashboardWebServer(storageProvider, jobRunrJsonMapper, dashboardWebServerConfiguration);
         }
         return null;

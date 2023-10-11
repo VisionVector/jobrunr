@@ -17,11 +17,11 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class JobRunrStarterTest {
 
-    JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
+    JobRunrConfiguration configuration;
 
-    JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
+    JobRunrConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
 
-    JobRunrBuildTimeConfiguration.DashboardConfiguration dashboardConfiguration;
+    JobRunrConfiguration.DashboardConfiguration dashboardConfiguration;
 
     @Mock
     Instance<BackgroundJobServer> backgroundJobServerInstance;
@@ -45,17 +45,17 @@ class JobRunrStarterTest {
 
     @BeforeEach
     void setUpJobRunrMetricsStarter() {
-        jobRunrBuildTimeConfiguration = new JobRunrBuildTimeConfiguration();
-        backgroundJobServerConfiguration = new JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration();
-        dashboardConfiguration = new JobRunrBuildTimeConfiguration.DashboardConfiguration();
-        jobRunrBuildTimeConfiguration.backgroundJobServer = backgroundJobServerConfiguration;
-        jobRunrBuildTimeConfiguration.dashboard = dashboardConfiguration;
+        configuration = new JobRunrConfiguration();
+        backgroundJobServerConfiguration = new JobRunrConfiguration.BackgroundJobServerConfiguration();
+        dashboardConfiguration = new JobRunrConfiguration.DashboardConfiguration();
+        configuration.backgroundJobServer = backgroundJobServerConfiguration;
+        configuration.dashboard = dashboardConfiguration;
 
         lenient().when(backgroundJobServerInstance.get()).thenReturn(backgroundJobServer);
         lenient().when(dashboardWebServerInstance.get()).thenReturn(dashboardWebServer);
         lenient().when(storageProviderInstance.get()).thenReturn(storageProvider);
 
-        jobRunrStarter = new JobRunrStarter(jobRunrBuildTimeConfiguration, backgroundJobServerInstance, dashboardWebServerInstance, storageProviderInstance);
+        jobRunrStarter = new JobRunrStarter(configuration, backgroundJobServerInstance, dashboardWebServerInstance, storageProviderInstance);
     }
 
     @Test
