@@ -10,7 +10,7 @@ import io.quarkus.deployment.recording.RecorderContext;
 import io.quarkus.runtime.metrics.MetricsFactory;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import org.jboss.jandex.IndexView;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration;
+import org.jobrunr.quarkus.autoconfigure.JobRunrConfiguration;
 import org.jobrunr.quarkus.autoconfigure.JobRunrProducer;
 import org.jobrunr.quarkus.autoconfigure.JobRunrStarter;
 import org.jobrunr.quarkus.autoconfigure.health.JobRunrHealthCheck;
@@ -39,29 +39,29 @@ class JobRunrExtensionProcessorTest {
     @Mock
     Capabilities capabilities;
 
-    JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
+    JobRunrConfiguration jobRunrConfiguration;
 
-    JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
+    JobRunrConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
 
-    JobRunrBuildTimeConfiguration.DatabaseConfiguration databaseConfiguration;
+    JobRunrConfiguration.DatabaseConfiguration databaseConfiguration;
 
     JobRunrExtensionProcessor jobRunrExtensionProcessor;
 
     @BeforeEach
     void setUpExtensionProcessor() {
         jobRunrExtensionProcessor = new JobRunrExtensionProcessor();
-        jobRunrBuildTimeConfiguration = new JobRunrBuildTimeConfiguration();
-        backgroundJobServerConfiguration = new JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration();
-        jobRunrBuildTimeConfiguration.backgroundJobServer = backgroundJobServerConfiguration;
-        databaseConfiguration = new JobRunrBuildTimeConfiguration.DatabaseConfiguration();
+        jobRunrConfiguration = new JobRunrConfiguration();
+        backgroundJobServerConfiguration = new JobRunrConfiguration.BackgroundJobServerConfiguration();
+        jobRunrConfiguration.backgroundJobServer = backgroundJobServerConfiguration;
+        databaseConfiguration = new JobRunrConfiguration.DatabaseConfiguration();
         databaseConfiguration.type = Optional.empty();
-        jobRunrBuildTimeConfiguration.database = databaseConfiguration;
+        jobRunrConfiguration.database = databaseConfiguration;
         lenient().when(capabilities.isPresent(Capability.JSONB)).thenReturn(true);
     }
 
     @Test
     void producesJobRunrProducer() {
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .containsOnly(
@@ -80,10 +80,10 @@ class JobRunrExtensionProcessorTest {
         BeanContainerBuildItem beanContainer = mock(BeanContainerBuildItem.class);
         JobRunrRecurringJobRecorder recurringJobRecorder = mock(JobRunrRecurringJobRecorder.class);
 
-        jobRunrBuildTimeConfiguration.jobScheduler = new JobRunrBuildTimeConfiguration.JobSchedulerConfiguration();
-        jobRunrBuildTimeConfiguration.jobScheduler.enabled = true;
+        jobRunrConfiguration.jobScheduler = new JobRunrConfiguration.JobSchedulerConfiguration();
+        jobRunrConfiguration.jobScheduler.enabled = true;
 
-        jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrBuildTimeConfiguration);
+        jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrConfiguration);
 
         verify(recorderContext, times(2)).registerNonDefaultConstructor(any(), any());
     }
@@ -95,10 +95,10 @@ class JobRunrExtensionProcessorTest {
         BeanContainerBuildItem beanContainer = mock(BeanContainerBuildItem.class);
         JobRunrRecurringJobRecorder recurringJobRecorder = mock(JobRunrRecurringJobRecorder.class);
 
-        jobRunrBuildTimeConfiguration.jobScheduler = new JobRunrBuildTimeConfiguration.JobSchedulerConfiguration();
-        jobRunrBuildTimeConfiguration.jobScheduler.enabled = false;
+        jobRunrConfiguration.jobScheduler = new JobRunrConfiguration.JobSchedulerConfiguration();
+        jobRunrConfiguration.jobScheduler.enabled = false;
 
-        jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrBuildTimeConfiguration);
+        jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrConfiguration);
 
         verifyNoInteractions(recorderContext);
     }
@@ -107,7 +107,7 @@ class JobRunrExtensionProcessorTest {
     void jobRunrProducerUsesJSONBIfCapabilityPresent() {
         Mockito.reset(capabilities);
         lenient().when(capabilities.isPresent(Capability.JSONB)).thenReturn(true);
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrProducer.JobRunrJsonBJsonMapperProducer.class.getName());
@@ -117,7 +117,7 @@ class JobRunrExtensionProcessorTest {
     void jobRunrProducerUsesJacksonIfCapabilityPresent() {
         Mockito.reset(capabilities);
         lenient().when(capabilities.isPresent(Capability.JACKSON)).thenReturn(true);
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrProducer.JobRunrJacksonJsonMapperProducer.class.getName());
@@ -126,7 +126,7 @@ class JobRunrExtensionProcessorTest {
     @Test
     void jobRunrProducerUsesSqlStorageProviderIfAgroalCapabilityIsPresent() {
         lenient().when(capabilities.isPresent(Capability.AGROAL)).thenReturn(true);
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrSqlStorageProviderProducer.class.getName());
@@ -135,7 +135,7 @@ class JobRunrExtensionProcessorTest {
     @Test
     void jobRunrProducerUsesMongoDBStorageProviderIfMongoDBClientCapabilityIsPresent() {
         lenient().when(capabilities.isPresent(Capability.MONGODB_CLIENT)).thenReturn(true);
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrMongoDBStorageProviderProducer.class.getName())
@@ -146,7 +146,7 @@ class JobRunrExtensionProcessorTest {
     void jobRunrProducerUsesDocumentDBStorageProviderIfMongoDBClientCapabilityIsPresent() {
         lenient().when(capabilities.isPresent(Capability.MONGODB_CLIENT)).thenReturn(true);
         databaseConfiguration.type = Optional.of("documentdb");
-        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrDocumentDBStorageProviderProducer.class.getName())
@@ -156,7 +156,7 @@ class JobRunrExtensionProcessorTest {
     @Test
     void addHealthCheckAddsHealthBuildItemIfSmallRyeHealthCapabilityIsPresent() {
         lenient().when(capabilities.isPresent(Capability.SMALLRYE_HEALTH)).thenReturn(true);
-        final HealthBuildItem healthBuildItem = jobRunrExtensionProcessor.addHealthCheck(capabilities, jobRunrBuildTimeConfiguration);
+        final HealthBuildItem healthBuildItem = jobRunrExtensionProcessor.addHealthCheck(capabilities, jobRunrConfiguration);
 
         assertThat(healthBuildItem.getHealthCheckClass())
                 .isEqualTo(JobRunrHealthCheck.class.getName());
@@ -165,28 +165,28 @@ class JobRunrExtensionProcessorTest {
     @Test
     void addHealthCheckDoesNotAddHealthBuildItemIfSmallRyeHealthCapabilityIsNotPresent() {
         lenient().when(capabilities.isPresent(Capability.SMALLRYE_HEALTH)).thenReturn(false);
-        final HealthBuildItem healthBuildItem = jobRunrExtensionProcessor.addHealthCheck(capabilities, jobRunrBuildTimeConfiguration);
+        final HealthBuildItem healthBuildItem = jobRunrExtensionProcessor.addHealthCheck(capabilities, jobRunrConfiguration);
 
         assertThat(healthBuildItem).isNull();
     }
 
     @Test
     void addMetricsDoesNotAddMetricsIfNotEnabled() {
-        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.empty(), jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.empty(), jobRunrConfiguration);
 
         assertThat(metricsBeanBuildItem).isNull();
     }
 
     @Test
     void addMetricsDoesNotAddMetricsIfEnabledButNoMicroMeterSupport() {
-        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> false)), jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> false)), jobRunrConfiguration);
 
         assertThat(metricsBeanBuildItem).isNull();
     }
 
     @Test
     void addMetricsDoesAddStorageProviderMetricsIfEnabledAndMicroMeterSupport() {
-        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> toSupport.equals(MetricsFactory.MICROMETER))), jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> toSupport.equals(MetricsFactory.MICROMETER))), jobRunrConfiguration);
 
         assertThat(metricsBeanBuildItem.getBeanClasses())
                 .contains(JobRunrMetricsStarter.class.getName())
@@ -198,7 +198,7 @@ class JobRunrExtensionProcessorTest {
     void addMetricsDoesAddStorageProviderAndBackgroundJobServerMetricsIfEnabledAndMicroMeterSupport() {
         backgroundJobServerConfiguration.enabled = true;
 
-        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> toSupport.equals(MetricsFactory.MICROMETER))), jobRunrBuildTimeConfiguration);
+        final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> toSupport.equals(MetricsFactory.MICROMETER))), jobRunrConfiguration);
 
         assertThat(metricsBeanBuildItem.getBeanClasses())
                 .contains(JobRunrMetricsStarter.class.getName())
