@@ -36,7 +36,7 @@ dependencies {
     compileOnly 'redis.clients:jedis'
     compileOnly 'io.lettuce:lettuce-core'
     compileOnly 'org.mongodb:mongodb-driver-sync'
-    compileOnly 'co.elastic.clients:elasticsearch-java'
+    compileOnly 'org.elasticsearch.client:elasticsearch-rest-high-level-client'
 
     testImplementation testFixtures(project(":core"))
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -45,7 +45,7 @@ dependencies {
     testImplementation 'redis.clients:jedis'
     testImplementation 'io.lettuce:lettuce-core'
     testImplementation 'org.mongodb:mongodb-driver-sync'
-    testImplementation 'co.elastic.clients:elasticsearch-java'
+    testImplementation 'org.elasticsearch.client:elasticsearch-rest-high-level-client'
     testImplementation 'io.micrometer:micrometer-core'
 }
 
