@@ -39,10 +39,10 @@ import java.util.function.LongSupplier;
  * This factory creates 3 types:
  * <p>
  * <ul>
- * <li><b>Type 1 (default)</b>: this type is divided into 3 components, namely
+ * <li><b>Type 1 (default)</b>: this type is divided in 3 components, namely
  * time, counter and random. The counter component is incremented by 1 when the
  * time repeats. The random component is always randomized.
- * <li><b>Type 2 (plus 1)</b>: this type is divided into 2 components, namely time
+ * <li><b>Type 2 (plus 1)</b>: this type is divided in 2 components, namely time
  * and monotonic random. The monotonic random component is incremented by 1 when
  * the time repeats. This type of UUID is like a Monotonic ULID. It can be much
  * faster than the other types.
@@ -72,7 +72,7 @@ public final class UUIDv7Factory {
     // Used to preserve monotonicity when the system clock is
     // adjusted by NTP after a small clock drift or when the
     // system clock jumps back by 1 second due to leap second.
-    static final int CLOCK_DRIFT_TOLERANCE = 10_000;
+    protected static final int CLOCK_DRIFT_TOLERANCE = 10_000;
 
 
     private final Clock clock;
@@ -96,7 +96,7 @@ public final class UUIDv7Factory {
         this.incrementType = builder.getIncrementType();
         this.incrementSupplier = builder.getIncrementSupplier();
         this.random = new Random();
-        this.versionMask = 7L << 12;
+        this.versionMask = (long) 7 << 12;
 
         // initialize internal state
         this.lastUuid = make(clock.millis(), random.nextLong(), random.nextLong());
@@ -120,6 +120,7 @@ public final class UUIDv7Factory {
             return this.clock;
         }
 
+        @SuppressWarnings("unchecked")
         public Builder withClock(Clock clock) {
             this.clock = clock;
             return this;
