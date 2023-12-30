@@ -16,27 +16,28 @@ import java.util.UUID;
 
 public class LogAllStateChangesFilter implements ApplyStateFilter, JobClientFilter, JobServerFilter {
 
-    private final Map<UUID, List<String>> stateChanges;
     private final Map<String, Boolean> onCreatingIsCalled;
     private final Map<String, Boolean> onCreatedIsCalled;
     private final Map<UUID, Boolean> onProcessingIsCalled;
     private final Map<UUID, Boolean> onProcessingSucceededIsCalled;
     private final Map<UUID, Boolean> onProcessingFailedIsCalled;
     private final Map<UUID, Boolean> onFailedAfterRetriesIsCalled;
+    private final Map<UUID, List<String>> stateChanges;
 
     public LogAllStateChangesFilter() {
-        stateChanges = new HashMap<>();
         onCreatingIsCalled = new HashMap<>();
         onCreatedIsCalled = new HashMap<>();
         onProcessingIsCalled = new HashMap<>();
         onProcessingSucceededIsCalled = new HashMap<>();
         onProcessingFailedIsCalled = new HashMap<>();
         onFailedAfterRetriesIsCalled = new HashMap<>();
+        this.stateChanges = new HashMap<>();
     }
 
     @Override
     public void onStateApplied(Job job, JobState oldState, JobState newState) {
-        List<String> jobStateChanges = this.stateChanges.computeIfAbsent(job.getId(), x -> new ArrayList<>());
+        this.stateChanges.putIfAbsent(job.getId(), new ArrayList<>());
+        List<String> jobStateChanges = this.stateChanges.get(job.getId());
         if (oldState == null) {
             jobStateChanges.add("CREATED->" + newState.getName());
         } else {
@@ -131,8 +132,7 @@ public class LogAllStateChangesFilter implements ApplyStateFilter, JobClientFilt
     }
 
     public List<String> getStateChanges() {
-        if (this.stateChanges.size() != 1)
-            throw new IllegalStateException("There are more than 1 jobs with statechanges");
+        if (this.stateChanges.size() != 1) throw new IllegalStateException("There are more than 1 jobs with statechanges");
         return getStateChanges(this.stateChanges.keySet().iterator().next());
     }
 

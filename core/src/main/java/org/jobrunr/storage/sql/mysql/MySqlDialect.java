@@ -1,8 +1,7 @@
 package org.jobrunr.storage.sql.mysql;
 
 import org.jobrunr.storage.sql.common.db.AnsiDialect;
-
-import static org.jobrunr.utils.VersionNumber.v;
+import org.jobrunr.utils.VersionNumber;
 
 public class MySqlDialect extends AnsiDialect {
 
@@ -18,6 +17,6 @@ public class MySqlDialect extends AnsiDialect {
     }
 
     private boolean isMySQL(String expectedVersion, String databaseName, String databaseVersion) {
-        return databaseName.equalsIgnoreCase("MySQL") && v(databaseVersion).hasMajorMinorAndPatchVersionHigherOrEqualTo(expectedVersion);
+        return databaseName.equalsIgnoreCase("MySQL") && VersionNumber.isNewerOrEqualTo(databaseVersion, expectedVersion);
     }
 }
