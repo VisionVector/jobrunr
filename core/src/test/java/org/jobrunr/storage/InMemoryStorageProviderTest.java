@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.jobrunr.utils.resilience.RateLimiter.Builder.rateLimit;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.internal.util.reflection.Whitebox.setInternalState;
 
@@ -33,7 +32,7 @@ public class InMemoryStorageProviderTest extends StorageProviderTest {
         return new ThrowingInMemoryStorageProvider(storageProvider);
     }
 
-    public static class ThrowingInMemoryStorageProvider extends ThrowingStorageProvider {
+    public class ThrowingInMemoryStorageProvider extends ThrowingStorageProvider {
 
         private Map<UUID, Job> originalJobQueue;
 
@@ -44,7 +43,7 @@ public class InMemoryStorageProviderTest extends StorageProviderTest {
         @Override
         protected void makeStorageProviderThrowException(StorageProvider storageProvider) {
             Map<UUID, Job> jobQueue = Mockito.mock(Map.class);
-            when(jobQueue.get(any(UUID.class))).thenThrow(new StorageException("Boem!"));
+            when(jobQueue.put(Mockito.any(), Mockito.any())).thenThrow(new StorageException("Boem!"));
             setInternalState(storageProvider, "jobQueue", jobQueue);
         }
     }

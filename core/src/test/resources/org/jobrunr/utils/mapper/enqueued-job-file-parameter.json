@@ -2,10 +2,12 @@
   "version": 0,
   "jobSignature": "org.jobrunr.stubs.TestService.doWorkWithFile(java.io.File)",
   "jobName": "an enqueued job",
+  "amountOfRetries": null,
   "labels": [],
   "jobDetails": {
     "cacheable": true,
     "className": "org.jobrunr.stubs.TestService",
+    "staticFieldName": null,
     "methodName": "doWorkWithFile",
     "jobParameters": [
       {
@@ -25,6 +27,7 @@
   ],
   "metadata": {
     "@class": "java.util.concurrent.ConcurrentHashMap"
-  }
+  },
+  "recurringJobId": null
 }
 

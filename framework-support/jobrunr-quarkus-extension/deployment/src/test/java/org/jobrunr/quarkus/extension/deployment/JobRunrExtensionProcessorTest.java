@@ -11,18 +11,12 @@ import io.quarkus.runtime.metrics.MetricsFactory;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import org.jboss.jandex.IndexView;
 import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration.DatabaseConfiguration;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration.JobSchedulerConfiguration;
 import org.jobrunr.quarkus.autoconfigure.JobRunrProducer;
 import org.jobrunr.quarkus.autoconfigure.JobRunrStarter;
 import org.jobrunr.quarkus.autoconfigure.health.JobRunrHealthCheck;
 import org.jobrunr.quarkus.autoconfigure.metrics.JobRunrMetricsProducer;
 import org.jobrunr.quarkus.autoconfigure.metrics.JobRunrMetricsStarter;
-import org.jobrunr.quarkus.autoconfigure.storage.JobRunrDocumentDBStorageProviderProducer;
-import org.jobrunr.quarkus.autoconfigure.storage.JobRunrInMemoryStorageProviderProducer;
-import org.jobrunr.quarkus.autoconfigure.storage.JobRunrMongoDBStorageProviderProducer;
-import org.jobrunr.quarkus.autoconfigure.storage.JobRunrSqlStorageProviderProducer;
+import org.jobrunr.quarkus.autoconfigure.storage.*;
 import org.jobrunr.scheduling.JobRunrRecurringJobRecorder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,26 +36,23 @@ class JobRunrExtensionProcessorTest {
     @Mock
     Capabilities capabilities;
 
-    @Mock
     JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
 
-    @Mock
-    JobSchedulerConfiguration jobSchedulerConfiguration;
+    JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
 
-    @Mock
-    BackgroundJobServerConfiguration backgroundJobServerConfiguration;
-
-    @Mock
-    DatabaseConfiguration databaseConfiguration;
+    JobRunrBuildTimeConfiguration.DatabaseConfiguration databaseConfiguration;
 
     JobRunrExtensionProcessor jobRunrExtensionProcessor;
 
     @BeforeEach
     void setUpExtensionProcessor() {
         jobRunrExtensionProcessor = new JobRunrExtensionProcessor();
-        lenient().when(jobRunrBuildTimeConfiguration.database()).thenReturn(databaseConfiguration);
-        lenient().when(jobRunrBuildTimeConfiguration.jobScheduler()).thenReturn(jobSchedulerConfiguration);
-        lenient().when(jobRunrBuildTimeConfiguration.backgroundJobServer()).thenReturn(backgroundJobServerConfiguration);
+        jobRunrBuildTimeConfiguration = new JobRunrBuildTimeConfiguration();
+        backgroundJobServerConfiguration = new JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration();
+        jobRunrBuildTimeConfiguration.backgroundJobServer = backgroundJobServerConfiguration;
+        databaseConfiguration = new JobRunrBuildTimeConfiguration.DatabaseConfiguration();
+        databaseConfiguration.type = Optional.empty();
+        jobRunrBuildTimeConfiguration.database = databaseConfiguration;
         lenient().when(capabilities.isPresent(Capability.JSONB)).thenReturn(true);
     }
 
@@ -86,7 +77,8 @@ class JobRunrExtensionProcessorTest {
         BeanContainerBuildItem beanContainer = mock(BeanContainerBuildItem.class);
         JobRunrRecurringJobRecorder recurringJobRecorder = mock(JobRunrRecurringJobRecorder.class);
 
-        when(jobSchedulerConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.jobScheduler = new JobRunrBuildTimeConfiguration.JobSchedulerConfiguration();
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = true;
 
         jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrBuildTimeConfiguration);
 
@@ -100,7 +92,8 @@ class JobRunrExtensionProcessorTest {
         BeanContainerBuildItem beanContainer = mock(BeanContainerBuildItem.class);
         JobRunrRecurringJobRecorder recurringJobRecorder = mock(JobRunrRecurringJobRecorder.class);
 
-        when(jobSchedulerConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.jobScheduler = new JobRunrBuildTimeConfiguration.JobSchedulerConfiguration();
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = false;
 
         jobRunrExtensionProcessor.findRecurringJobAnnotationsAndScheduleThem(recorderContext, combinedIndex, beanContainer, recurringJobRecorder, jobRunrBuildTimeConfiguration);
 
@@ -149,12 +142,21 @@ class JobRunrExtensionProcessorTest {
     @Test
     void jobRunrProducerUsesDocumentDBStorageProviderIfMongoDBClientCapabilityIsPresent() {
         lenient().when(capabilities.isPresent(Capability.MONGODB_CLIENT)).thenReturn(true);
-        when(databaseConfiguration.type()).thenReturn(Optional.of("documentdb"));
+        databaseConfiguration.type = Optional.of("documentdb");
         final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
 
         assertThat(additionalBeanBuildItem.getBeanClasses())
                 .contains(JobRunrDocumentDBStorageProviderProducer.class.getName())
                 .doesNotContain(JobRunrMongoDBStorageProviderProducer.class.getName());
+    }
+
+    @Test
+    void jobRunrProducerUsesElasticSearchStorageProviderIfElasticSearchRestHighLevelClientCapabilityIsPresent() {
+        lenient().when(capabilities.isPresent(Capability.ELASTICSEARCH_REST_HIGH_LEVEL_CLIENT)).thenReturn(true);
+        final AdditionalBeanBuildItem additionalBeanBuildItem = jobRunrExtensionProcessor.produce(capabilities, jobRunrBuildTimeConfiguration);
+
+        assertThat(additionalBeanBuildItem.getBeanClasses())
+                .contains(JobRunrElasticSearchStorageProviderProducer.class.getName());
     }
 
     @Test
@@ -200,7 +202,7 @@ class JobRunrExtensionProcessorTest {
 
     @Test
     void addMetricsDoesAddStorageProviderAndBackgroundJobServerMetricsIfEnabledAndMicroMeterSupport() {
-        when(backgroundJobServerConfiguration.enabled()).thenReturn(true);
+        backgroundJobServerConfiguration.enabled = true;
 
         final AdditionalBeanBuildItem metricsBeanBuildItem = jobRunrExtensionProcessor.addMetrics(Optional.of(new MetricsCapabilityBuildItem(toSupport -> toSupport.equals(MetricsFactory.MICROMETER))), jobRunrBuildTimeConfiguration);
 
