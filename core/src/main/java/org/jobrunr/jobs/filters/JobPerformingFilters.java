@@ -1,7 +1,6 @@
 package org.jobrunr.jobs.filters;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.utils.streams.StreamUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +24,7 @@ public class JobPerformingFilters extends AbstractJobFilters {
     }
 
     public void runOnStateAppliedFilters() {
-        List<JobState> stateChanges = job.getStateChangesForJobFilters();
-        if (stateChanges.isEmpty()) return;
-        applyStateFilters().forEach(catchThrowable(applyStateFilter -> {
-            for (int i = stateChanges.size(); i >= 1; i--) {
-                applyStateFilter.onStateApplied(job, job.getJobState(-(i + 1)), job.getJobState(-(i)));
-            }
-        }));
+        applyStateFilters().forEach(catchThrowable(applyStateFilter -> applyStateFilter.onStateApplied(job, job.getJobState(-2), job.getJobState(-1))));
     }
 
     public void runOnJobProcessingFilters() {
@@ -39,6 +32,7 @@ public class JobPerformingFilters extends AbstractJobFilters {
     }
 
     public void runOnJobProcessingSucceededFilters() {
+        jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessed(job)));
         jobServerFilters().forEach(catchThrowable(jobServerFilter -> jobServerFilter.onProcessingSucceeded(job)));
     }
 

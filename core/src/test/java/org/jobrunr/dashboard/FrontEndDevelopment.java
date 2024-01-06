@@ -17,7 +17,6 @@ import org.jobrunr.storage.sql.common.SqlStorageProviderFactory;
 import org.jobrunr.stubs.TestService;
 import org.jobrunr.utils.diagnostics.DiagnosticsBuilder;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
-import org.jobrunr.utils.mapper.jsonb.JsonbJsonMapper;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import javax.sql.DataSource;
@@ -28,9 +27,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 import static java.time.temporal.ChronoUnit.MINUTES;
-import static org.jobrunr.jobs.JobDetailsTestBuilder.classThatDoesNotExistJobDetails;
-import static org.jobrunr.jobs.JobDetailsTestBuilder.jobParameterThatDoesNotExistJobDetails;
-import static org.jobrunr.jobs.JobDetailsTestBuilder.methodThatDoesNotExistJobDetails;
+import static org.jobrunr.jobs.JobDetailsTestBuilder.*;
 import static org.jobrunr.jobs.JobTestBuilder.aJob;
 import static org.jobrunr.utils.diagnostics.DiagnosticsBuilder.diagnostics;
 
@@ -43,9 +40,9 @@ public class FrontEndDevelopment {
         StorageProvider storageProvider = inMemoryStorageProvider();
 
         //StubDataProvider.using(storageProvider)
-        //.addALotOfEnqueuedJobsThatTakeSomeTime()
-        //.addALotOfEnqueuedJobsThatTakeSomeTime()
-        //.addSomeRecurringJobs();
+                //.addALotOfEnqueuedJobsThatTakeSomeTime()
+                //.addALotOfEnqueuedJobsThatTakeSomeTime()
+                //.addSomeRecurringJobs();
 
         storageProvider.save(aJob().withJobDetails(classThatDoesNotExistJobDetails()).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
         storageProvider.save(aJob().withJobDetails(methodThatDoesNotExistJobDetails()).withState(new ScheduledState(Instant.now().plus(2, MINUTES))).build());
@@ -53,7 +50,6 @@ public class FrontEndDevelopment {
 
         JobRunr
                 .configure()
-                .useJsonMapper(new JsonbJsonMapper())
                 .useStorageProvider(storageProvider)
                 .useDashboardIf(dashboardIsEnabled(args), 8000)
                 .useBackgroundJobServer()
@@ -93,7 +89,7 @@ public class FrontEndDevelopment {
         return false;
     }
 
-    private static class ExceptionWithDiagnostics extends Exception implements SevereJobRunrException.DiagnosticsAware {
+    private static class ExceptionWithDiagnostics implements SevereJobRunrException.DiagnosticsAware {
 
         @Override
         public DiagnosticsBuilder getDiagnosticsInfo() {
