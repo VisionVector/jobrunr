@@ -9,12 +9,7 @@ import org.jobrunr.jobs.filters.JobDefaultFilters;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.server.dashboard.DashboardNotificationManager;
 import org.jobrunr.server.strategy.WorkDistributionStrategy;
-import org.jobrunr.storage.BackgroundJobServerStatus;
-import org.jobrunr.storage.ConcurrentJobModificationException;
-import org.jobrunr.storage.JobRunrMetadata;
-import org.jobrunr.storage.StorageException;
-import org.jobrunr.storage.StorageProvider;
-import org.jobrunr.storage.navigation.AmountRequest;
+import org.jobrunr.storage.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,24 +26,14 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jobrunr.JobRunrAssertions.assertThat;
-import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
-import static org.jobrunr.jobs.JobTestBuilder.aScheduledJob;
-import static org.jobrunr.jobs.JobTestBuilder.aSucceededJob;
-import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
-import static org.jobrunr.jobs.JobTestBuilder.emptyJobList;
+import static org.jobrunr.jobs.JobTestBuilder.*;
 import static org.jobrunr.jobs.states.StateName.ENQUEUED;
 import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
 import static org.jobrunr.storage.BackgroundJobServerStatusTestBuilder.aDefaultBackgroundJobServerStatus;
-import static org.jobrunr.storage.Paging.AmountBasedList.ascOnUpdatedAt;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.jobrunr.storage.PageRequest.ascOnUpdatedAt;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class JobZooKeeperTest {
@@ -91,7 +76,7 @@ class JobZooKeeperTest {
         jobZooKeeper = initializeJobZooKeeper();
 
         final Job job = anEnqueuedJob().withId().build();
-        lenient().when(storageProvider.getJobList(eq(ENQUEUED), any())).thenReturn(singletonList(job));
+        lenient().when(storageProvider.getJobs(eq(ENQUEUED), any())).thenReturn(singletonList(job));
 
         job.startProcessingOn(backgroundJobServer);
         jobZooKeeper.startProcessing(job, mock(Thread.class));
@@ -108,7 +93,7 @@ class JobZooKeeperTest {
         final Job enqueuedJob = anEnqueuedJob().build();
         final List<Job> jobs = List.of(enqueuedJob);
 
-        lenient().when(storageProvider.getJobsToProcess(eq(backgroundJobServer), any())).thenReturn(jobs);
+        lenient().when(storageProvider.getJobs(eq(ENQUEUED), any())).thenReturn(jobs);
 
         jobZooKeeper.run();
 
@@ -119,7 +104,7 @@ class JobZooKeeperTest {
     void allStateChangesArePassingViaTheApplyStateFilterOnSuccess() {
         Job job = aScheduledJob().build();
 
-        when(storageProvider.getScheduledJobs(any(Instant.class), any(AmountRequest.class)))
+        when(storageProvider.getScheduledJobs(any(Instant.class), any()))
                 .thenReturn(
                         singletonList(job),
                         emptyJobList()
@@ -154,7 +139,7 @@ class JobZooKeeperTest {
 
         when(storageProvider.getJobById(succeededJob1.getId())).thenReturn(succeededJob1);
         when(storageProvider.getJobById(succeededJob2.getId())).thenReturn(succeededJob2);
-        lenient().when(storageProvider.getJobList(eq(SUCCEEDED), any(Instant.class), any()))
+        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(Instant.class), any()))
                 .thenReturn(
                         asList(succeededJob1, succeededJob2, aSucceededJob().build(), aSucceededJob().build(), aSucceededJob().build()),
                         emptyJobList()
@@ -178,7 +163,7 @@ class JobZooKeeperTest {
 
         when(storageProvider.getJobById(succeededJob1.getId())).thenReturn(succeededJob1);
         when(storageProvider.getJobById(succeededJob2.getId())).thenReturn(succeededJob2);
-        lenient().when(storageProvider.getJobList(eq(SUCCEEDED), any(Instant.class), any()))
+        lenient().when(storageProvider.getJobs(eq(SUCCEEDED), any(Instant.class), any()))
                 .thenReturn(
                         asList(succeededJob1, succeededJob2, aSucceededJob().build(), aSucceededJob().build(), aSucceededJob().build())
                 );

@@ -1,8 +1,6 @@
 package org.jobrunr.server.zookeeper.tasks;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.storage.StorageException;
-import org.jobrunr.utils.SleepUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -12,12 +10,11 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
 import static org.jobrunr.jobs.JobTestBuilder.emptyJobList;
+import static org.jobrunr.jobs.states.StateName.ENQUEUED;
 import static org.jobrunr.utils.SleepUtils.sleep;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class OnboardNewWorkTaskTest extends AbstractZooKeeperTaskTest {
 
@@ -33,24 +30,7 @@ class OnboardNewWorkTaskTest extends AbstractZooKeeperTaskTest {
     void testTask() {
         Job enqueuedJob1 = anEnqueuedJob().build();
         Job enqueuedJob2 = anEnqueuedJob().build();
-        when(storageProvider.getJobsToProcess(eq(backgroundJobServer), any())).thenReturn(asList(enqueuedJob1, enqueuedJob2), emptyJobList());
-        runTask(task);
-
-        verify(backgroundJobServer).processJob(enqueuedJob1);
-        verify(backgroundJobServer).processJob(enqueuedJob2);
-    }
-
-    @Test
-    void testTaskCanHappenAgainAfterException() {
-        Job enqueuedJob1 = anEnqueuedJob().build();
-        Job enqueuedJob2 = anEnqueuedJob().build();
-        when(storageProvider.getJobsToProcess(eq(backgroundJobServer), any()))
-                .thenThrow(new StorageException("Some error occurred"))
-                .thenReturn(asList(enqueuedJob1, enqueuedJob2), emptyJobList());
-
-        new Thread(() -> runTask(task)).start();
-        SleepUtils.sleep(500);
-
+        when(storageProvider.getJobs(eq(ENQUEUED), any())).thenReturn(asList(enqueuedJob1, enqueuedJob2), emptyJobList());
         runTask(task);
 
         verify(backgroundJobServer).processJob(enqueuedJob1);
@@ -59,7 +39,7 @@ class OnboardNewWorkTaskTest extends AbstractZooKeeperTaskTest {
 
     @Test
     void taskIsNotDoneConcurrently() throws InterruptedException {
-        when(storageProvider.getJobsToProcess(eq(backgroundJobServer), any())).thenAnswer((invocationOnMock) -> {
+        when(storageProvider.getJobs(eq(ENQUEUED), any())).thenAnswer((invocationOnMock) -> {
             sleep(100);
             return emptyList();
         });
@@ -77,6 +57,6 @@ class OnboardNewWorkTaskTest extends AbstractZooKeeperTaskTest {
         thread2.start();
 
         countDownLatch.await();
-        verify(storageProvider, times(1)).getJobsToProcess(eq(backgroundJobServer), any());
+        verify(storageProvider, times(1)).getJobs(eq(ENQUEUED), any());
     }
 }

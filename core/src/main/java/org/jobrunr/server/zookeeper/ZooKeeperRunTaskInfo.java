@@ -24,19 +24,16 @@ public class ZooKeeperRunTaskInfo implements ZooKeeperTaskInfo, AutoCloseable {
         this.runSucceeded = false;
     }
 
-    @Override
     public boolean pollIntervalInSecondsTimeBoxIsAboutToPass() {
-        final Duration durationPollIntervalTimeBox = backgroundJobServerConfiguration.getPollInterval().multipliedBy(95).dividedBy(100);
+        final Duration durationPollIntervalTimeBox = Duration.ofMillis((long) backgroundJobServerConfiguration.getPollIntervalInSeconds() * 950);
         final Duration durationRunTime = Duration.between(runStartTime, now());
         return durationRunTime.compareTo(durationPollIntervalTimeBox) >= 0;
     }
 
-    @Override
     public BackgroundJobServerConfiguration getBackgroundJobServerConfiguration() {
         return backgroundJobServerConfiguration;
     }
 
-    @Override
     public Instant getRunStartTime() {
         return runStartTime;
     }
@@ -47,6 +44,6 @@ public class ZooKeeperRunTaskInfo implements ZooKeeperTaskInfo, AutoCloseable {
 
     @Override
     public void close() {
-        zooKeeperStatistics.logRun(runIndex, runSucceeded, backgroundJobServerConfiguration.getPollInterval(), runStartTime, Instant.now());
+        zooKeeperStatistics.logRun(runIndex, runSucceeded, backgroundJobServerConfiguration.getPollIntervalInSeconds(), runStartTime, Instant.now());
     }
 }

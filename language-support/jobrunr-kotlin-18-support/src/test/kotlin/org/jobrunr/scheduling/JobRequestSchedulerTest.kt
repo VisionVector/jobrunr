@@ -10,22 +10,23 @@ import org.jobrunr.jobs.lambdas.JobRequestHandler
 import org.jobrunr.jobs.states.StateName.*
 import org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration
 import org.jobrunr.storage.InMemoryStorageProvider
-import org.jobrunr.storage.StorageProvider
+import org.jobrunr.storage.StorageProviderForTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Duration.ofMillis
 
 class JobRequestSchedulerTest {
 
-    private lateinit var storageProvider: StorageProvider
+    private lateinit var storageProvider: StorageProviderForTest
 
     @BeforeEach
     fun setUp() {
-        storageProvider = InMemoryStorageProvider()
+        storageProvider = StorageProviderForTest(InMemoryStorageProvider())
         JobRunr.configure()
             .useStorageProvider(storageProvider)
-            .useBackgroundJobServer(usingStandardBackgroundJobServerConfiguration().andPollInterval(ofMillis(200)))
+            .useBackgroundJobServer(
+                usingStandardBackgroundJobServerConfiguration().andPollIntervalInSeconds(5)
+            )
             .initialize()
     }
 

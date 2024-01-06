@@ -1,6 +1,6 @@
 package org.jobrunr.server.strategy;
 
-import org.jobrunr.storage.navigation.AmountRequest;
+import org.jobrunr.storage.PageRequest;
 
 public interface WorkDistributionStrategy {
 
@@ -8,5 +8,5 @@ public interface WorkDistributionStrategy {
 
     boolean canOnboardNewWork();
 
-    AmountRequest getWorkPageRequest();
+    PageRequest getWorkPageRequest();
 }

@@ -14,17 +14,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static java.time.Instant.now;
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobDetails;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.systemOutPrintLnJobDetails;
-import static org.jobrunr.jobs.JobTestBuilder.aJob;
-import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
-import static org.jobrunr.jobs.JobTestBuilder.aScheduledJob;
-import static org.jobrunr.jobs.JobTestBuilder.aSucceededJob;
-import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
+import static org.jobrunr.jobs.JobTestBuilder.*;
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
 import static org.mockito.Mockito.lenient;
 
@@ -46,15 +43,6 @@ class JobTest {
 
         Job jobWithNullIdProvided = new Job(null, jobDetails().build());
         assertThat(jobWithNullIdProvided.getId()).isNotNull();
-    }
-
-    @Test
-    void ifIdIsNullThenTimeBasedIdsAreCreated() {
-        Job job1 = new Job(jobDetails().build());
-        Job job2 = new Job(jobDetails().build());
-        String job1IdSubstring = job1.getId().toString().substring(0, 6);
-        String job2IdSubstring = job2.getId().toString().substring(0, 6);
-        assertThat(job1IdSubstring).isEqualTo(job2IdSubstring);
     }
 
     @Test
@@ -100,9 +88,9 @@ class JobTest {
     @Test
     void succeededLatencyOnlyTakesIntoAccountStateFromEnqueuedToProcessing() {
         Job job = aJob()
-                .withState(new ScheduledState(now()), now().minusSeconds(600))
-                .withState(new EnqueuedState(), now().minusSeconds(60))
-                .withState(new ProcessingState(backgroundJobServer), now().minusSeconds(10))
+                .withState(new ScheduledState(Instant.now()), Instant.now().minusSeconds(600))
+                .withState(new EnqueuedState(), Instant.now().minusSeconds(60))
+                .withState(new ProcessingState(backgroundJobServer), Instant.now().minusSeconds(10))
                 .build();
         job.updateProcessing();
         job.succeeded();
@@ -113,36 +101,6 @@ class JobTest {
     }
 
     @Test
-    void testStateChangesOnlyOneStateChange() {
-        Job job = anEnqueuedJob().build();
-        assertThat(job.getStateChangesForJobFilters()).hasSize(1);
-
-        job.startProcessingOn(backgroundJobServer);
-        job.updateProcessing();
-        assertThat(job.getStateChangesForJobFilters()).hasSize(1);
-    }
-
-    @Test
-    void testStateChangesMultipleStateChanges() {
-        Job job = anEnqueuedJob().build();
-        assertThat(job.getStateChangesForJobFilters()).hasSize(1);
-
-        job.delete("Via jobfilter");
-        job.scheduleAt(now().plusSeconds(10), "Via jobfilter");
-        assertThat(job.getStateChangesForJobFilters()).hasSize(2);
-    }
-
-    @Test
-    void testStateChangesResetsStateChanges() {
-        Job job = anEnqueuedJob().build();
-        assertThat(job.getStateChangesForJobFilters()).hasSize(1);
-        job.startProcessingOn(backgroundJobServer);
-
-        assertThat(job.getStateChangesForJobFilters()).hasSize(1);
-        assertThat(job.getStateChangesForJobFilters()).isEmpty();
-    }
-
-    @Test
     void metadataIsClearedWhenAJobSucceeds() {
         Job job = aJobInProgress().withMetadata("key", "value").build();
         assertThat(job).hasMetadata("key", "value");
@@ -150,7 +108,7 @@ class JobTest {
         job.failed("En exception occurred", new RuntimeException("boem"));
         assertThat(job).hasMetadata("key", "value");
 
-        job.scheduleAt(now(), "failure before");
+        job.scheduleAt(Instant.now(), "failure before");
         assertThat(job).hasMetadata("key", "value");
 
         job.succeeded();
@@ -165,7 +123,7 @@ class JobTest {
         job.failed("En exception occurred", new RuntimeException("boem"));
         assertThat(job).hasMetadata("key", "value");
 
-        job.scheduleAt(now(), "failure before");
+        job.scheduleAt(Instant.now(), "failure before");
         assertThat(job).hasMetadata("key", "value");
 
         job.delete("From UI");
@@ -182,7 +140,7 @@ class JobTest {
             jobDashboardLogger.info("Message " + i);
 
             job.failed("Job failed", new IllegalStateException("Not important"));
-            job.scheduleAt(now(), "Retry");
+            job.scheduleAt(Instant.now(), "Retry");
             job.enqueue();
         }
 

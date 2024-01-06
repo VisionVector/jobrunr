@@ -5,8 +5,6 @@ import org.h2.Driver;
 import org.jobrunr.storage.sql.SqlStorageProviderTest;
 import org.junit.jupiter.api.AfterAll;
 
-import java.sql.SQLException;
-
 public class TomcatJdbcPoolH2StorageProviderTest extends SqlStorageProviderTest {
 
     private static DataSource dataSource;
@@ -20,7 +18,7 @@ public class TomcatJdbcPoolH2StorageProviderTest extends SqlStorageProviderTest 
         if (dataSource == null) {
             dataSource = new DataSource();
             dataSource.setDriverClassName(Driver.class.getName());
-            dataSource.setUrl("jdbc:h2:mem:test;DB_CLOSE_DELAY=-1");
+            dataSource.setUrl("jdbc:h2:/tmp/test-tomcatjdbcpool");
             dataSource.setUsername("sa");
             dataSource.setPassword("sa");
             dataSource.setDefaultAutoCommit(autoCommit);
@@ -29,7 +27,7 @@ public class TomcatJdbcPoolH2StorageProviderTest extends SqlStorageProviderTest 
     }
 
     @AfterAll
-    public static void destroyDatasource() throws SQLException {
+    public static void destroyDatasource() {
         dataSource.close();
         dataSource = null;
     }

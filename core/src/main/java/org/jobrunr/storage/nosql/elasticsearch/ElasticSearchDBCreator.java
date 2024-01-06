@@ -1,8 +1,15 @@
 package org.jobrunr.storage.nosql.elasticsearch;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch._types.ElasticsearchException;
-import co.elastic.clients.transport.endpoints.BooleanResponse;
+import org.elasticsearch.ElasticsearchStatusException;
+import org.elasticsearch.action.get.GetRequest;
+import org.elasticsearch.action.get.GetResponse;
+import org.elasticsearch.action.index.IndexRequest;
+import org.elasticsearch.action.support.WriteRequest.RefreshPolicy;
+import org.elasticsearch.client.RequestOptions;
+import org.elasticsearch.client.RestHighLevelClient;
+import org.elasticsearch.client.indices.GetIndexRequest;
+import org.elasticsearch.xcontent.XContentBuilder;
+import org.elasticsearch.xcontent.json.JsonXContent;
 import org.jobrunr.JobRunrException;
 import org.jobrunr.storage.StorageException;
 import org.jobrunr.storage.StorageProviderUtils.BackgroundJobServers;
@@ -16,29 +23,27 @@ import org.jobrunr.storage.nosql.elasticsearch.migrations.ElasticSearchMigration
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-import static co.elastic.clients.elasticsearch._types.Refresh.True;
 import static java.util.Arrays.asList;
-import static org.apache.http.HttpStatus.SC_NOT_FOUND;
+import static org.elasticsearch.rest.RestStatus.NOT_FOUND;
 import static org.jobrunr.storage.StorageProviderUtils.Migrations;
 import static org.jobrunr.storage.StorageProviderUtils.elementPrefixer;
 import static org.jobrunr.storage.nosql.elasticsearch.ElasticSearchUtils.JOBRUNR_PREFIX;
 import static org.jobrunr.storage.nosql.elasticsearch.ElasticSearchUtils.sleep;
 import static org.jobrunr.storage.nosql.elasticsearch.migrations.ElasticSearchMigration.*;
+import static org.jobrunr.utils.CollectionUtils.asSet;
 import static org.jobrunr.utils.StringUtils.substringBefore;
 
 public class ElasticSearchDBCreator extends NoSqlDatabaseCreator<ElasticSearchMigration> {
 
     public static final String JOBRUNR_MIGRATIONS_INDEX_NAME = JOBRUNR_PREFIX + Migrations.NAME;
-    private final ElasticsearchClient client;
+    private final RestHighLevelClient client;
     private final String indexPrefix;
     private final String migrationIndexName;
 
-    public ElasticSearchDBCreator(NoSqlStorageProvider noSqlStorageProvider, ElasticsearchClient client, String indexPrefix) {
+    public ElasticSearchDBCreator(NoSqlStorageProvider noSqlStorageProvider, RestHighLevelClient client, String indexPrefix) {
         super(noSqlStorageProvider);
         this.client = client;
         this.indexPrefix = indexPrefix;
@@ -58,14 +63,14 @@ public class ElasticSearchDBCreator extends NoSqlDatabaseCreator<ElasticSearchMi
             waitForHealthyCluster(client);
 
             final List<String> requiredIndexNames = asList(Jobs.NAME, RecurringJobs.NAME, BackgroundJobServers.NAME, Metadata.NAME);
-            final Set<String> availableIndexNames = client.indices().get(r -> r.index("*")).result().keySet();
+            final Set<String> availableIndexNames = asSet(client.indices().get(new GetIndexRequest("*"), RequestOptions.DEFAULT).getIndices());
             for (String requiredIndexName : requiredIndexNames) {
                 if (!availableIndexNames.contains(elementPrefixer(indexPrefix, elementPrefixer(JOBRUNR_PREFIX, requiredIndexName)))) {
                     throw new JobRunrException("Not all required indices are available by JobRunr!");
                 }
             }
-        } catch (ElasticsearchException e) {
-            if (e.status() == SC_NOT_FOUND) {
+        } catch (ElasticsearchStatusException e) {
+            if (e.status() == NOT_FOUND) {
                 throw new JobRunrException("Not all required indices are available by JobRunr!");
             }
             throw new StorageException(e);
@@ -91,35 +96,34 @@ public class ElasticSearchDBCreator extends NoSqlDatabaseCreator<ElasticSearchMi
     }
 
     @Override
-    protected boolean markMigrationAsDone(final NoSqlMigration noSqlMigration) {
+    protected boolean markMigrationAsDone(NoSqlMigration noSqlMigration) {
         try {
-            final Map<String, Object> map = new LinkedHashMap<>();
-            map.put(Migrations.FIELD_NAME, noSqlMigration.getClassName());
-            map.put(Migrations.FIELD_DATE, Instant.now().toEpochMilli());
-            return client.index(r ->
-                    r.index(migrationIndexName)
-                            .id(substringBefore(noSqlMigration.getClassName(), "_"))
-                            .refresh(True)
-                            .document(map)
-            ).result() != null;
+            XContentBuilder builder = JsonXContent.contentBuilder().prettyPrint();
+            builder.startObject();
+            builder.field(Migrations.FIELD_NAME, noSqlMigration.getClassName());
+            builder.field(Migrations.FIELD_DATE, Instant.now());
+            builder.endObject();
+            IndexRequest indexRequest = new IndexRequest(migrationIndexName)
+                    .id(substringBefore(noSqlMigration.getClassName(), "_"))
+                    .setRefreshPolicy(RefreshPolicy.IMMEDIATE)
+                    .source(builder);
+            return client.index(indexRequest, RequestOptions.DEFAULT) != null;
         } catch (IOException e) {
             throw new StorageException(e);
         }
     }
 
-    private boolean isNewMigration(final NoSqlMigration noSqlMigration, final int retry) {
+    private boolean isNewMigration(NoSqlMigration noSqlMigration, int retry) {
         sleep(retry * 500L);
         try {
             waitForHealthyCluster(client);
-            final BooleanResponse migration = client.exists(
-                    r -> r.index(migrationIndexName).id(substringBefore(noSqlMigration.getClassName(), "_"))
-            );
-            return !migration.value();
-        } catch (ElasticsearchException e) {
+            GetResponse migration = client.get(new GetRequest(migrationIndexName, substringBefore(noSqlMigration.getClassName(), "_")), RequestOptions.DEFAULT);
+            return !migration.isExists();
+        } catch (ElasticsearchStatusException e) {
             if (retry < 5) {
                 return isNewMigration(noSqlMigration, retry + 1);
             }
-            if (e.status() == SC_NOT_FOUND) {
+            if (e.status() == NOT_FOUND) {
                 return true;
             }
             throw e;

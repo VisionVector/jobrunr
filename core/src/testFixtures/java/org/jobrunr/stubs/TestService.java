@@ -3,14 +3,11 @@ package org.jobrunr.stubs;
 import org.jobrunr.jobs.annotations.Job;
 import org.jobrunr.jobs.context.JobContext;
 import org.jobrunr.jobs.context.JobDashboardProgressBar;
-import org.jobrunr.jobs.context.JobRunrDashboardLogger;
 import org.jobrunr.jobs.filters.ApplyStateFilter;
 import org.jobrunr.jobs.filters.ElectStateFilter;
 import org.jobrunr.jobs.filters.JobServerFilter;
 import org.jobrunr.jobs.states.JobState;
 import org.jobrunr.scheduling.BackgroundJob;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 import java.io.File;
@@ -24,15 +21,10 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-import static java.time.Instant.now;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.jobrunr.jobs.states.StateName.ENQUEUED;
-import static org.jobrunr.jobs.states.StateName.FAILED;
-import static org.jobrunr.jobs.states.StateName.PROCESSING;
+import static org.jobrunr.jobs.states.StateName.*;
 
 public class TestService implements TestServiceInterface {
-
-    private static final Logger LOGGER = new JobRunrDashboardLogger(LoggerFactory.getLogger(TestService.class));
 
     private static int processedJobs = 0;
 
@@ -41,7 +33,7 @@ public class TestService implements TestServiceInterface {
     }
 
     public static void doStaticWork() {
-        LOGGER.debug("Doing some work from a static method... ");
+        System.out.println("Doing some work from a static method... ");
     }
 
     public void doWork(Runnable runnable) throws Exception {
@@ -49,131 +41,131 @@ public class TestService implements TestServiceInterface {
     }
 
     public void doWorkWithCommand(Command command) throws Exception {
-        LOGGER.debug("Doing some work... ");
+        System.out.println("Doing some work... ");
         command.doWork();
     }
 
     public void doWorkWithFile(File file) throws Exception {
-        LOGGER.debug("Doing some work... " + file.getAbsolutePath());
+        System.out.println("Doing some work... " + file.getAbsolutePath());
     }
 
     public void doWorkWithPath(Path path) throws Exception {
-        LOGGER.debug("Doing some work... " + path.toFile().getAbsolutePath());
+        System.out.println("Doing some work... " + path.toFile().getAbsolutePath());
     }
 
     public void doWork(Work work) throws Exception {
         processedJobs += work.workCount;
-        LOGGER.debug("Doing some work... " + work.workCount + "; " + work.someString);
+        System.out.println("Doing some work... " + work.workCount + "; " + work.someString);
     }
 
     public void doWork(Double count) {
-        LOGGER.debug("Doing some work... " + processedJobs + count);
+        System.out.println("Doing some work... " + processedJobs + count);
     }
 
     public void doWork(double[] xValues, double[] yValues) {
-        LOGGER.debug("Doing some work with coordinates... ");
+        System.out.println("Doing some work with coordinates... ");
     }
 
     public void doWork(Integer count) {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs + "; " + now());
+        System.out.println("Doing some work... " + processedJobs + "; " + Instant.now());
     }
 
     public void doWork(Long count) {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     public void doWork(Integer count, JobContext jobContext) throws InterruptedException {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs + "; jobId: " + jobContext.getJobId());
+        System.out.println("Doing some work... " + processedJobs + "; jobId: " + jobContext.getJobId());
         jobContext.saveMetadata("test", "test");
-        Thread.sleep(600L);
+        Thread.sleep(6000L);
     }
 
     public void doWork(int countA, int countB) {
         processedJobs += (countA + countB);
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     @Job(name = "Doing some hard work for user %1 (customerId: %X{customer.id})")
     public void doWorkWithAnnotation(Integer userId, String userName) {
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     @Job(name = "Doing some hard work for user %1 with id %0")
     public void doWorkWithAnnotationAndJobContext(Integer userId, String userName, JobContext jobContext) {
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     public void doWork(int count, String aString, Instant instant) {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs + " " + aString + " " + instant);
+        System.out.println("Doing some work... " + processedJobs + " " + aString + " " + instant);
     }
 
     public void doWork(UUID uuid) {
-        LOGGER.debug("Doing some work... " + uuid);
+        System.out.println("Doing some work... " + uuid);
     }
 
     public void doWorkWithUUID(UUID uuid) {
-        LOGGER.debug("Doing some work... " + uuid);
+        System.out.println("Doing some work... " + uuid);
     }
 
     public void doWorkWithLong(Long value) {
-        LOGGER.debug("Doing some work... " + value);
+        System.out.println("Doing some work... " + value);
     }
 
     public void doWork(UUID uuid, int count, Instant instant) {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs + " " + uuid + " " + instant);
+        System.out.println("Doing some work... " + processedJobs + " " + uuid + " " + instant);
     }
 
     public void doWork(String aString, int count, Instant instant) {
         processedJobs += count;
-        LOGGER.debug("Doing some work... " + processedJobs + " " + aString + " " + instant);
+        System.out.println("Doing some work... " + processedJobs + " " + aString + " " + instant);
     }
 
     public void doWork(LocalDateTime localDateTime) {
-        LOGGER.debug("Doing some work... " + processedJobs + " " + localDateTime.toString());
+        System.out.println("Doing some work... " + processedJobs + " " + localDateTime.toString());
     }
 
     public void doWork(boolean bool, int i, long l, float f, double d) {
-        LOGGER.debug("Doing some work... " + bool + "; " + i + "; " + l + "; " + f + "; " + d);
+        System.out.println("Doing some work... " + bool + "; " + i + "; " + l + "; " + f + "; " + d);
     }
 
     public void doWork(byte b, short s, char c) {
-        LOGGER.debug("Doing some work... " + b + "; " + s + "; " + c);
+        System.out.println("Doing some work... " + b + "; " + s + "; " + c);
     }
 
     public void doWorkWithEnum(Task task) {
-        LOGGER.debug("Doing some work: " + task.executeTask());
+        System.out.println("Doing some work: " + task.executeTask());
     }
 
     @Job(name = "Doing some work")
     public void doWork() {
         processedJobs++;
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     @Job(name = "Doing some work with input")
     public void doWork(String input) {
-        LOGGER.debug("Doing some work with input " + input);
+        System.out.println("Doing some work with input " + input);
     }
 
     @Job(labels = "label-%0 - %1")
     public void doWorkWithJobAnnotationAndLabels(int i, String s) {
         processedJobs++;
-        LOGGER.debug("Doing some work... " + processedJobs);
+        System.out.println("Doing some work... " + processedJobs);
     }
 
     @Job(jobFilters = {TheSunIsAlwaysShiningElectStateFilter.class, TestFilter.class})
     public void doWorkWithCustomJobFilters() {
-        LOGGER.debug("I will always succeed thanks to my SunIsAlwaysShiningElectStateFilter... ");
+        System.out.println("I will always succeed thanks to my SunIsAlwaysShiningElectStateFilter... ");
     }
 
     @Job(jobFilters = {JobFilterWithNoDefaultConstructor.class})
     public void doWorkWithCustomJobFilterThatNeedsDependencyInjection() {
-        LOGGER.debug("I will never succeed... ");
+        System.out.println("I will never succeed... ");
     }
 
     public String doWorkAndReturnResult(String someString) {
@@ -183,7 +175,7 @@ public class TestService implements TestServiceInterface {
     @Job(name = "Doing some work", retries = 1, labels = {"Just a label", "Another label"})
     public void doWorkThatFails() {
         processedJobs++;
-        LOGGER.debug("Whoopsie, an error will occur " + processedJobs);
+        System.out.println("Whoopsie, an error will occur " + processedJobs);
         throw new RuntimeException("Whoopsie, an error occurred");
     }
 
@@ -206,9 +198,9 @@ public class TestService implements TestServiceInterface {
     public void doWorkThatTakesLong(int seconds) throws InterruptedException {
         try {
             TimeUnit.SECONDS.sleep(seconds);
-            LOGGER.debug("WORK IS DONE!!!!!!!!");
+            System.out.println("WORK IS DONE!!!!!!!!");
         } catch (InterruptedException e) {
-            LOGGER.debug("Thread has been interrupted");
+            System.out.println("Thread has been interrupted");
             throw e;
         }
     }
@@ -216,9 +208,9 @@ public class TestService implements TestServiceInterface {
     public void doWorkThatTakesLongInterruptThread(int seconds) {
         try {
             TimeUnit.SECONDS.sleep(seconds);
-            LOGGER.debug("WORK IS DONE!!!!!!!!");
+            System.out.println("WORK IS DONE!!!!!!!!");
         } catch (InterruptedException e) {
-            LOGGER.debug("Thread has been interrupted");
+            System.out.println("Thread has been interrupted");
             Thread.currentThread().interrupt();
         }
     }
@@ -226,20 +218,20 @@ public class TestService implements TestServiceInterface {
     public void doWorkThatTakesLongCatchInterruptException(int seconds) {
         try {
             TimeUnit.SECONDS.sleep(seconds);
-            LOGGER.debug("WORK IS DONE!!!!!!!!");
+            System.out.println("WORK IS DONE!!!!!!!!");
         } catch (InterruptedException e) {
-            LOGGER.debug("Thread has been interrupted - not rethrowing nor interrupting again");
+            System.out.println("Thread has been interrupted - not rethrowing nor interrupting again");
         }
     }
 
     public void doWorkThatCanBeInterrupted(int seconds) throws InterruptedException {
-        final Instant start = now();
+        final Instant start = Instant.now();
         long initialNbr = 0;
-        while (start.plusSeconds(seconds).isAfter(now())) {
+        while (start.plusSeconds(seconds).isAfter(Instant.now())) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            if (Duration.between(start, now()).getSeconds() > initialNbr) {
-                LOGGER.debug("WORK IS BEING DONE: " + Duration.between(start, now()).getSeconds());
-                initialNbr = Duration.between(start, now()).getSeconds();
+            if (Duration.between(start, Instant.now()).getSeconds() > initialNbr) {
+                System.out.println("WORK IS BEING DONE: " + Duration.between(start, Instant.now()).getSeconds());
+                initialNbr = Duration.between(start, Instant.now()).getSeconds();
             }
         }
     }
@@ -263,22 +255,25 @@ public class TestService implements TestServiceInterface {
         }
     }
 
-    public void scheduleNewWorkSlowly(int amount) throws InterruptedException {
-        for (int i = 0; i < amount; i++) {
-            int finalI = i;
-            BackgroundJob.enqueue(() -> doWork(finalI));
-            Thread.sleep(1400);
+    public void scheduleNewWorkSlowly(int amount) {
+        try {
+            for (int i = 0; i < amount; i++) {
+                int finalI = i;
+                BackgroundJob.enqueue(() -> doWork(finalI));
+                Thread.sleep(10000);
+            }
+        } catch (InterruptedException e) {
+            e.printStackTrace();
         }
-        System.out.println("scheduleNewWorkSlowly is done");
     }
 
     @Job(jobFilters = {SkipProcessingElectStateFilter.class})
     public void tryToDoWorkButDontBecauseOfSomeBusinessRuleDefinedInTheOnStateElectionFilter() {
-        LOGGER.debug("This should not be executed");
+        System.out.println("This should not be executed");
     }
 
     public void doIllegalWork(IllegalWork illegalWork) {
-        LOGGER.debug("Doing some illegal work:" + illegalWork);
+        System.out.println("Doing some illegal work:" + illegalWork);
     }
 
     public void doWorkWithoutParameters() {
@@ -294,37 +289,37 @@ public class TestService implements TestServiceInterface {
     }
 
     private void aPrivateMethod(String string, int someNumber) {
-        LOGGER.debug("Nothing to do");
+        System.out.println("Nothing to do");
     }
 
     public void jobRunBatchWrappers(Long id, Long env, String param, String currentLogin) {
-        LOGGER.debug("Do work:" + id + "; " + env + "; " + param + "; " + currentLogin);
+        System.out.println("Do work:" + id + "; " + env + "; " + param + "; " + currentLogin);
     }
 
     public void jobRunBatchPrimitives(long id, long env, String param, String currentLogin) {
-        LOGGER.debug("Do work:" + id + "; " + env + "; " + param + "; " + currentLogin);
+        System.out.println("Do work:" + id + "; " + env + "; " + param + "; " + currentLogin);
     }
 
     public static void doWorkInStaticMethod(UUID id) {
-        LOGGER.debug("Doing work in static method:" + id);
+        System.out.println("Doing work in static method:" + id);
     }
 
     public void doWorkWithCollection(Set<Long> singleton) {
-        LOGGER.debug("Doing work with collections: " + singleton.size());
+        System.out.println("Doing work with collections: " + singleton.size());
     }
 
     public void doWorkWithMDC(String key) {
         assertThat(MDC.get(key)).isNotNull();
         String result = key + ": " + MDC.get(key) + "; ";
-        LOGGER.debug("Found following MDC keys: " + result);
+        System.out.println("Found following MDC keys: " + result);
     }
 
     public void doWorkWithPrimitiveInt(int intValue) {
-        LOGGER.debug("Doing some work with a primitive int: " + intValue);
+        System.out.println("Doing some work with a primitive int: " + intValue);
     }
 
     public void doWorkForIssue645(Long id, GithubIssue645 someObject) {
-        LOGGER.debug("Doing work for github issue 645 " + id.toString() + "; " + someObject);
+        System.out.println("Doing work for github issue 645 " + id.toString() + "; " + someObject);
     }
 
     public static class Work {
@@ -431,7 +426,7 @@ public class TestService implements TestServiceInterface {
         public void onStateElection(org.jobrunr.jobs.Job job, JobState newState) {
             if (PROCESSING.equals(newState.getName())) {
                 job.delete("Should not run due to business rule.");
-                job.scheduleAt(now().plusSeconds(20), "Rescheduled by business rule.");
+                job.scheduleAt(Instant.now(), "Rescheduled by business rule.");
             }
         }
     }
@@ -448,6 +443,10 @@ public class TestService implements TestServiceInterface {
             job.getMetadata().put("onProcessing", "");
         }
 
+        @Override
+        public void onProcessed(org.jobrunr.jobs.Job job) {
+            job.getMetadata().put("onProcessed", "");
+        }
     }
 
     public interface Command<T> {
@@ -470,7 +469,7 @@ public class TestService implements TestServiceInterface {
 
         @Override
         public Void doWork() {
-            LOGGER.debug("Simple Command " + string + " " + integer);
+            System.out.println("Simple Command " + string + " " + integer);
             return null;
         }
     }
@@ -478,7 +477,7 @@ public class TestService implements TestServiceInterface {
     public static class GithubIssue335 {
 
         public void run(UUID id) {
-            LOGGER.debug("Running job for issue 335 " + id);
+            System.out.println("Running job for issue 335 " + id);
         }
 
     }

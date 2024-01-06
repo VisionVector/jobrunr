@@ -4,8 +4,6 @@ import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.inject.Instance;
 import org.jobrunr.dashboard.JobRunrDashboardWebServer;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration;
-import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration.DashboardConfiguration;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.storage.StorageProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,14 +17,11 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class JobRunrStarterTest {
 
-    @Mock
     JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
 
-    @Mock
-    BackgroundJobServerConfiguration backgroundJobServerConfiguration;
+    JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerConfiguration;
 
-    @Mock
-    DashboardConfiguration dashboardConfiguration;
+    JobRunrBuildTimeConfiguration.DashboardConfiguration dashboardConfiguration;
 
     @Mock
     Instance<BackgroundJobServer> backgroundJobServerInstance;
@@ -50,8 +45,11 @@ class JobRunrStarterTest {
 
     @BeforeEach
     void setUpJobRunrMetricsStarter() {
-        when(jobRunrBuildTimeConfiguration.backgroundJobServer()).thenReturn(backgroundJobServerConfiguration);
-        when(jobRunrBuildTimeConfiguration.dashboard()).thenReturn(dashboardConfiguration);
+        jobRunrBuildTimeConfiguration = new JobRunrBuildTimeConfiguration();
+        backgroundJobServerConfiguration = new JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration();
+        dashboardConfiguration = new JobRunrBuildTimeConfiguration.DashboardConfiguration();
+        jobRunrBuildTimeConfiguration.backgroundJobServer = backgroundJobServerConfiguration;
+        jobRunrBuildTimeConfiguration.dashboard = dashboardConfiguration;
 
         lenient().when(backgroundJobServerInstance.get()).thenReturn(backgroundJobServer);
         lenient().when(dashboardWebServerInstance.get()).thenReturn(dashboardWebServer);
@@ -62,7 +60,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterDoesNotStartBackgroundJobServerIfNotConfigured() {
-        when(backgroundJobServerConfiguration.enabled()).thenReturn(false);
+        backgroundJobServerConfiguration.enabled = false;
 
         jobRunrStarter.startup(new StartupEvent());
 
@@ -71,7 +69,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterStartsBackgroundJobServerIfConfigured() {
-        when(backgroundJobServerConfiguration.enabled()).thenReturn(true);
+        backgroundJobServerConfiguration.enabled = true;
 
         jobRunrStarter.startup(new StartupEvent());
 
@@ -80,7 +78,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterDoesNotStartDashboardIfNotConfigured() {
-        when(dashboardConfiguration.enabled()).thenReturn(false);
+        dashboardConfiguration.enabled = false;
 
         jobRunrStarter.startup(new StartupEvent());
 
@@ -89,7 +87,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterStartsDashboardIfConfigured() {
-        when(dashboardConfiguration.enabled()).thenReturn(true);
+        dashboardConfiguration.enabled = true;
 
         jobRunrStarter.startup(new StartupEvent());
 
@@ -98,7 +96,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterDoesNotStopBackgroundJobServerIfNotConfigured() {
-        when(backgroundJobServerConfiguration.enabled()).thenReturn(false);
+        backgroundJobServerConfiguration.enabled = false;
 
         jobRunrStarter.shutdown(new ShutdownEvent());
 
@@ -107,7 +105,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterStopsBackgroundJobServerIfConfigured() {
-        when(backgroundJobServerConfiguration.enabled()).thenReturn(true);
+        backgroundJobServerConfiguration.enabled = true;
 
         jobRunrStarter.shutdown(new ShutdownEvent());
 
@@ -116,7 +114,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterDoesNotStopsDashboardIfNotConfigured() {
-        when(dashboardConfiguration.enabled()).thenReturn(false);
+        dashboardConfiguration.enabled = false;
 
         jobRunrStarter.shutdown(new ShutdownEvent());
 
@@ -125,7 +123,7 @@ class JobRunrStarterTest {
 
     @Test
     void jobRunrStarterStopsDashboardIfConfigured() {
-        when(dashboardConfiguration.enabled()).thenReturn(true);
+        dashboardConfiguration.enabled = true;
 
         jobRunrStarter.shutdown(new ShutdownEvent());
 
