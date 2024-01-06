@@ -26,21 +26,50 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jobrunr.dashboard.ui.model.RecurringJobUIModel;
 import org.jobrunr.dashboard.ui.model.VersionUIModel;
-import org.jobrunr.dashboard.ui.model.problems.*;
-import org.jobrunr.jobs.*;
+import org.jobrunr.dashboard.ui.model.problems.CpuAllocationIrregularityProblem;
+import org.jobrunr.dashboard.ui.model.problems.NewJobRunrVersionProblem;
+import org.jobrunr.dashboard.ui.model.problems.PollIntervalInSecondsTimeBoxIsTooSmallProblem;
+import org.jobrunr.dashboard.ui.model.problems.Problem;
+import org.jobrunr.dashboard.ui.model.problems.ScheduledJobsNotFoundProblem;
+import org.jobrunr.dashboard.ui.model.problems.SevereJobRunrExceptionProblem;
+import org.jobrunr.jobs.AbstractJob;
+import org.jobrunr.jobs.Job;
+import org.jobrunr.jobs.JobDetails;
+import org.jobrunr.jobs.JobParameter;
+import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.details.CachingJobDetailsGenerator;
 import org.jobrunr.jobs.details.JobDetailsAsmGenerator;
 import org.jobrunr.jobs.lambdas.JobRequest;
 import org.jobrunr.jobs.lambdas.JobRequestHandler;
-import org.jobrunr.jobs.states.*;
+import org.jobrunr.jobs.states.AbstractJobState;
+import org.jobrunr.jobs.states.DeletedState;
+import org.jobrunr.jobs.states.EnqueuedState;
+import org.jobrunr.jobs.states.FailedState;
+import org.jobrunr.jobs.states.JobState;
+import org.jobrunr.jobs.states.ProcessingState;
+import org.jobrunr.jobs.states.ScheduledState;
+import org.jobrunr.jobs.states.StateName;
+import org.jobrunr.jobs.states.SucceededState;
 import org.jobrunr.quarkus.annotations.Recurring;
-import org.jobrunr.quarkus.autoconfigure.*;
+import org.jobrunr.quarkus.autoconfigure.JobRunrBuildTimeConfiguration;
+import org.jobrunr.quarkus.autoconfigure.JobRunrProducer;
+import org.jobrunr.quarkus.autoconfigure.JobRunrStarter;
 import org.jobrunr.quarkus.autoconfigure.health.JobRunrHealthCheck;
 import org.jobrunr.quarkus.autoconfigure.metrics.JobRunrMetricsProducer;
 import org.jobrunr.quarkus.autoconfigure.metrics.JobRunrMetricsStarter;
-import org.jobrunr.quarkus.autoconfigure.storage.*;
+import org.jobrunr.quarkus.autoconfigure.storage.JobRunrDocumentDBStorageProviderProducer;
+import org.jobrunr.quarkus.autoconfigure.storage.JobRunrInMemoryStorageProviderProducer;
+import org.jobrunr.quarkus.autoconfigure.storage.JobRunrMongoDBStorageProviderProducer;
+import org.jobrunr.quarkus.autoconfigure.storage.JobRunrSqlStorageProviderProducer;
 import org.jobrunr.scheduling.JobRunrRecurringJobRecorder;
-import org.jobrunr.storage.*;
+import org.jobrunr.storage.BackgroundJobServerStatus;
+import org.jobrunr.storage.JobRunrMetadata;
+import org.jobrunr.storage.JobStats;
+import org.jobrunr.storage.JobStatsExtended;
+import org.jobrunr.storage.Page;
+import org.jobrunr.storage.StorageProvider;
+import org.jobrunr.storage.navigation.AmountRequest;
+import org.jobrunr.storage.navigation.OffsetBasedPageRequest;
 import org.jobrunr.storage.sql.common.DefaultSqlStorageProvider;
 import org.jobrunr.storage.sql.db2.DB2StorageProvider;
 import org.jobrunr.storage.sql.h2.H2StorageProvider;
@@ -53,7 +82,12 @@ import org.jobrunr.storage.sql.sqlserver.SQLServerStorageProvider;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -98,7 +132,7 @@ class JobRunrExtensionProcessor {
                     .addBeanClasses(JobRunrMetricsStarter.class)
                     .addBeanClasses(JobRunrMetricsProducer.StorageProviderMetricsProducer.class);
 
-            if (jobRunrBuildTimeConfiguration.backgroundJobServer.enabled) {
+            if (jobRunrBuildTimeConfiguration.backgroundJobServer().enabled()) {
                 additionalBeanBuildItemBuilder.addBeanClasses(JobRunrMetricsProducer.BackgroundJobServerMetricsProducer.class);
             }
             return additionalBeanBuildItemBuilder
@@ -110,7 +144,7 @@ class JobRunrExtensionProcessor {
     @BuildStep
     @Record(ExecutionTime.RUNTIME_INIT)
     void findRecurringJobAnnotationsAndScheduleThem(RecorderContext recorderContext, CombinedIndexBuildItem index, BeanContainerBuildItem beanContainer, JobRunrRecurringJobRecorder recorder, JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration) throws NoSuchMethodException {
-        if (jobRunrBuildTimeConfiguration.jobScheduler.enabled) {
+        if (jobRunrBuildTimeConfiguration.jobScheduler().enabled()) {
             new RecurringJobsFinder(recorderContext, index, beanContainer, recorder).findRecurringJobsAndScheduleThem();
         }
     }
@@ -118,7 +152,7 @@ class JobRunrExtensionProcessor {
     @BuildStep
     HealthBuildItem addHealthCheck(Capabilities capabilities, JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration) {
         if (capabilities.isPresent(Capability.SMALLRYE_HEALTH)) {
-            return new HealthBuildItem(JobRunrHealthCheck.class.getName(), jobRunrBuildTimeConfiguration.healthEnabled);
+            return new HealthBuildItem(JobRunrHealthCheck.class.getName(), jobRunrBuildTimeConfiguration.healthEnabled());
         }
         return null;
     }
@@ -143,7 +177,7 @@ class JobRunrExtensionProcessor {
                 // JobRunr Job
                 AbstractJob.class.getName(), CachingJobDetailsGenerator.class.getName(), Job.class.getName(), JobDetails.class.getName(), JobDetailsAsmGenerator.class.getName(), JobParameter.class.getName(), RecurringJob.class.getName(),
                 // JobRunr Dashboard
-                BackgroundJobServerStatus.class.getName(), JobDashboardLogLine.class.getName(), JobDashboardLogLines.class.getName(), JobStats.class.getName(), JobStatsExtended.class.getName(), JobStatsExtended.Estimation.class.getName(), JobRunrMetadata.class.getName(), Page.class.getName(), PageRequest.class.getName(), RecurringJobUIModel.class.getName(), VersionUIModel.class.getName(),
+                BackgroundJobServerStatus.class.getName(), JobDashboardLogLine.class.getName(), JobDashboardLogLines.class.getName(), JobStats.class.getName(), JobStatsExtended.class.getName(), JobStatsExtended.Estimation.class.getName(), JobRunrMetadata.class.getName(), Page.class.getName(), AmountRequest.class.getName(), OffsetBasedPageRequest.class.getName(), RecurringJobUIModel.class.getName(), VersionUIModel.class.getName(),
                 // JobRunr Dashboard Problems
                 CpuAllocationIrregularityProblem.class.getName(), NewJobRunrVersionProblem.class.getName(), PollIntervalInSecondsTimeBoxIsTooSmallProblem.class.getName(), Problem.class.getName(), ScheduledJobsNotFoundProblem.class.getName(), SevereJobRunrExceptionProblem.class.getName(),
                 // Storage Providers
@@ -172,11 +206,11 @@ class JobRunrExtensionProcessor {
             BuildProducer<NativeImageResourceDirectoryBuildItem> nativeImageResourceDirectoryProducer,
             JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration
     ) {
-        if (jobRunrBuildTimeConfiguration.dashboard.enabled) {
+        if (jobRunrBuildTimeConfiguration.dashboard().enabled()) {
             nativeImageResourceDirectoryProducer.produce(new NativeImageResourceDirectoryBuildItem("org/jobrunr/dashboard/frontend/build"));
         }
 
-        if ("sql".equalsIgnoreCase(jobRunrBuildTimeConfiguration.database.type.orElse(null))) {
+        if ("sql".equalsIgnoreCase(jobRunrBuildTimeConfiguration.database().type().orElse(null))) {
             nativeImageResourceDirectoryProducer.produce(new NativeImageResourceDirectoryBuildItem("org/jobrunr/storage/sql"));
         }
     }
@@ -200,24 +234,22 @@ class JobRunrExtensionProcessor {
     }
 
     private Class<?> jsonMapper(Capabilities capabilities) {
-        if (capabilities.isPresent(Capability.JSONB)) {
-            return JobRunrProducer.JobRunrJsonBJsonMapperProducer.class;
-        } else if (capabilities.isPresent(Capability.JACKSON)) {
+        if (capabilities.isPresent(Capability.JACKSON)) {
             return JobRunrProducer.JobRunrJacksonJsonMapperProducer.class;
+        } else if (capabilities.isPresent(Capability.JSONB)) {
+            return JobRunrProducer.JobRunrJsonBJsonMapperProducer.class;
         }
         throw new IllegalStateException("Either JSON-B or Jackson should be added via a Quarkus extension");
     }
 
     private Set<Class<?>> storageProvider(Capabilities capabilities, JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration) {
-        String databaseType = jobRunrBuildTimeConfiguration.database.type.orElse(null);
+        String databaseType = jobRunrBuildTimeConfiguration.database().type().orElse(null);
         if ("sql".equalsIgnoreCase(databaseType) && !capabilities.isPresent(Capability.AGROAL)) {
             throw new IllegalStateException("You configured 'sql' as a JobRunr Database Type but the AGROAL capability is not available");
         } else if ("mongodb".equalsIgnoreCase(databaseType) && !capabilities.isPresent(Capability.MONGODB_CLIENT)) {
             throw new IllegalStateException("You configured 'mongodb' as a JobRunr Database Type but the MONGODB_CLIENT capability is not available");
         } else if ("documentdb".equalsIgnoreCase(databaseType) && !capabilities.isPresent(Capability.MONGODB_CLIENT)) {
             throw new IllegalStateException("You configured 'documentdb' as a JobRunr Database Type but the MONGODB_CLIENT capability is not available");
-        } else if ("elasticsearch".equalsIgnoreCase(databaseType) && !capabilities.isPresent(Capability.ELASTICSEARCH_REST_HIGH_LEVEL_CLIENT)) {
-            throw new IllegalStateException("You configured 'elasticsearch' as a JobRunr Database Type but the ELASTICSEARCH_REST_HIGH_LEVEL_CLIENT capability is not available");
         }
 
         if (isCapabilityPresentAndConfigured(capabilities, Capability.AGROAL, "sql", databaseType)) {
@@ -226,8 +258,6 @@ class JobRunrExtensionProcessor {
             return asSet(JobRunrMongoDBStorageProviderProducer.class);
         } else if (isCapabilityPresentAndConfigured(capabilities, Capability.MONGODB_CLIENT, "documentdb", databaseType)) {
             return asSet(JobRunrDocumentDBStorageProviderProducer.class);
-        } else if (isCapabilityPresentAndConfigured(capabilities, Capability.ELASTICSEARCH_REST_HIGH_LEVEL_CLIENT, "elasticsearch", databaseType)) {
-            return asSet(JobRunrElasticSearchStorageProviderProducer.class);
         } else {
             return asSet(JobRunrInMemoryStorageProviderProducer.class);
         }
