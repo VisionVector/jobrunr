@@ -4,10 +4,11 @@ import java.util.concurrent.Executor;
 
 public interface JobRunrExecutor extends Executor {
 
-    int getPriority();
+    int getWorkerCount();
 
     void start();
 
     void stop();
 
+    boolean isStopping();
 }
