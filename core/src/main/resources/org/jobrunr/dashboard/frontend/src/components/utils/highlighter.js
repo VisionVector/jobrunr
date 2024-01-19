@@ -6,5 +6,4 @@ import style from 'react-syntax-highlighter/dist/esm/styles/hljs/androidstudio';
 Highlight.registerLanguage('yaml', yaml);
 Highlight.registerLanguage('java', java);
 
-const Highlighter = ({language, children}) => (<Highlight language={language} style={style}>{children}</Highlight>);
-export default Highlighter;
+export default ({language, children}) => (<Highlight language={language} style={style}>{children}</Highlight>);
