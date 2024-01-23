@@ -1,16 +1,16 @@
 import Alert from '@mui/material/Alert';
-import {SwitchableTimeFormatter} from "../../utils/time-ago";
+import SwitchableTimeAgo from "../../utils/time-ago";
 import Icon from "@mui/material/Icon";
 import Typography from "@mui/material/Typography";
 import {Schedule} from "@mui/icons-material";
-import {Check, Cogs, Delete, LockClock, TimerSand} from "mdi-material-ui";
+import {Check, Cogs, Delete, TimerSand} from "mdi-material-ui";
 import {styled} from "@mui/material/styles";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import Accordion from "@mui/material/Accordion";
 
-const COLOR_VARIANTS_LIGHT = {
+const COLOR_VARIANTS = {
     deleted: {
         color: '#ffe4bf',
         backgroundColor: '#654b3d',
@@ -26,9 +26,6 @@ const COLOR_VARIANTS_LIGHT = {
     scheduled: {
         color: "rgb(13, 60, 97)",
         backgroundColor: "#CFD8DC",
-        '& div.MuiAlert-icon': {
-            color: "rgb(13, 60, 97)"
-        }
     },
     processing: {
         color: "rgb(102, 60, 0)",
@@ -45,68 +42,6 @@ const COLOR_VARIANTS_LIGHT = {
     success: {
         color: "rgb(30, 70, 32)",
         backgroundColor: "rgb(237, 247, 237)",
-    },
-    awaiting: {
-        color: "rgb(161, 164, 157)",
-        backgroundColor: "rgb(250 254 245)",
-        '& div.MuiAlert-icon': {
-            color: 'rgb(161, 164, 157)',
-            backgroundColor: 'rgb(250 254 245)',
-        },
-        '& div.MuiAlert-standardInfo': {
-            color: 'rgb(161, 164, 157)',
-            backgroundColor: 'rgb(250 254 245)',
-        }
-    }
-}
-
-const COLOR_VARIANTS_DARK = {
-    deleted: {
-        color: '#ffb380',
-        backgroundColor: '#3d2817',
-        '& div.MuiAlert-icon': {
-            color: '#ff8a65',
-            backgroundColor: '#3d2817',
-        },
-        '& div.MuiAlert-standardInfo': {
-            color: '#ffb380',
-            backgroundColor: '#3d2817',
-        }
-    },
-    scheduled: {
-        color: "rgb(144, 202, 249)",
-        backgroundColor: "rgb(18, 35, 48)",
-        '& div.MuiAlert-icon': {
-            color: "rgb(144, 202, 249)"
-        }
-    },
-    processing: {
-        color: "rgb(255, 213, 153)",
-        backgroundColor: "rgb(51, 30, 0)",
-    },
-    failed: {
-        color: "rgb(255, 167, 163)",
-        backgroundColor: "rgb(49, 13, 11)",
-    },
-    enqueued: {
-        color: "rgb(144, 202, 249)",
-        backgroundColor: "rgb(13, 30, 49)",
-    },
-    success: {
-        color: "rgb(165, 214, 167)",
-        backgroundColor: "rgb(15, 35, 16)",
-    },
-    awaiting: {
-        color: "rgb(189, 189, 189)",
-        backgroundColor: "rgb(33, 37, 30)",
-        '& div.MuiAlert-icon': {
-            color: 'rgb(189, 189, 189)',
-            backgroundColor: 'rgb(33, 37, 30)',
-        },
-        '& div.MuiAlert-standardInfo': {
-            color: 'rgb(189, 189, 189)',
-            backgroundColor: 'rgb(33, 37, 30)',
-        }
     }
 }
 
@@ -115,8 +50,7 @@ const ICON_VARIANTS = {
     scheduled: Schedule,
     processing: Cogs,
     enqueued: TimerSand,
-    success: Check,
-    awaiting: LockClock
+    success: Check
 }
 
 const ALERT_SEVERITY_VARIANTS = {
@@ -125,15 +59,14 @@ const ALERT_SEVERITY_VARIANTS = {
     processing: "warning",
     enqueued: "info",
     success: "success",
-    failed: "error",
-    awaiting: "info"
+    failed: "error"
 }
 
 const StyledAccordionSummary = styled(AccordionSummary,
     {shouldForwardProp: prop => prop !== 'state'}
-)(({theme, state}) => ({
+)(({state}) => ({
     minHeight: 56,
-    ...(theme.palette.mode === "light" ? COLOR_VARIANTS_LIGHT[state] : COLOR_VARIANTS_DARK[state])
+    ...COLOR_VARIANTS[state]
 }));
 
 const JobStateHeading = ({state, title, date, canExpand = true}) => {
@@ -149,7 +82,7 @@ const JobStateHeading = ({state, title, date, canExpand = true}) => {
                 </Typography>
             </Alert>
             <Typography style={{alignSelf: 'center', marginLeft: 'auto'}}>
-                <SwitchableTimeFormatter date={new Date(date)}/>
+                <SwitchableTimeAgo date={new Date(date)}/>
             </Typography>
         </StyledAccordionSummary>
     )

@@ -2,15 +2,11 @@ import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
 import Alert from "@mui/material/Alert";
 
-export const JobNotification = ({children, severity = "info", ...rest}) => (
+export const JobNotification = ({children}) => (
     (
-        <Grid size={12}>
+        <Grid item xs={12}>
             <Paper>
-                <Alert
-                    severity={severity}
-                    sx={{fontSize: '1rem'}}
-                    {...rest}
-                >
+                <Alert severity="info" style={{fontSize: '1rem'}}>
                     {children}
                 </Alert>
             </Paper>
