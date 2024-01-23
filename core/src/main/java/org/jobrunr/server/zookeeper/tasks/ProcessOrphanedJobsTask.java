@@ -31,9 +31,7 @@ public class ProcessOrphanedJobsTask extends ZooKeeperTask {
     }
 
     private void changeJobStateToFailedAndRunJobFilter(Job job) {
-        IllegalThreadStateException e = new IllegalThreadStateException("Job was too long in PROCESSING state without being updated.");
-        jobFilterUtils.runOnJobProcessingFailedFilters(job, e);
-        job.failed("Orphaned job", e);
+        job.failed("Orphaned job", new IllegalThreadStateException("Job was too long in PROCESSING state without being updated."));
         jobFilterUtils.runOnStateAppliedFilters(job);
     }
 }
