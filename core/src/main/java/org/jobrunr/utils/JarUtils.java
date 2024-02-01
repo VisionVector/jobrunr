@@ -12,14 +12,11 @@ public class JarUtils {
 
     public static String getVersion(Class<?> clazz) {
         String version = clazz.getPackage().getImplementationVersion();
-        if (version != null) return version;
-
-        try {
-            return getManifestAttributeValue(clazz, "Bundle-Version");
-        } catch (Exception e) {
-            // Will happen in integration tests; this is covered in JobRunrDashboardWebServerTest.
-            return "unknown";
+        if(version != null) {
+            return version;
         }
+
+        return getManifestAttributeValue(clazz, "Bundle-Version");
     }
 
     public static String getManifestAttributeValue(Class<?> clazz, String attributeName) {
