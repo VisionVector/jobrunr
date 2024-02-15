@@ -5,11 +5,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -32,12 +30,11 @@ class VirtualThreadJobRunrExecutorTest {
     void ifStoppedJobsAreNotAccepted() {
         VirtualThreadJobRunrExecutor jobRunrExecutor = new VirtualThreadJobRunrExecutor(8, executorService);
         jobRunrExecutor.start();
-        jobRunrExecutor.stop(Duration.ofSeconds(10));
+        jobRunrExecutor.stop();
 
         jobRunrExecutor.execute(() -> System.out.println("A Runnable"));
 
-        verify(executorService).shutdown();
-        verify(executorService, never()).execute(any(Runnable.class));
+        verifyNoInteractions(executorService);
     }
 
     @Test
@@ -47,6 +44,6 @@ class VirtualThreadJobRunrExecutorTest {
 
         jobRunrExecutor.execute(() -> System.out.println("A Runnable"));
 
-        verify(executorService).execute(any(Runnable.class));
+        verify(executorService).submit(any(Runnable.class));
     }
 }

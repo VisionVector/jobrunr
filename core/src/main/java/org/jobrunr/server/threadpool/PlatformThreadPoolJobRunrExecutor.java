@@ -3,7 +3,6 @@ package org.jobrunr.server.threadpool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -18,13 +17,9 @@ public class PlatformThreadPoolJobRunrExecutor extends java.util.concurrent.Sche
     }
 
     public PlatformThreadPoolJobRunrExecutor(int corePoolSize, String threadNamePrefix) {
-        this(corePoolSize, corePoolSize * 2, threadNamePrefix);
-    }
-
-    public PlatformThreadPoolJobRunrExecutor(int corePoolSize, int maxPoolSize, String threadNamePrefix) {
         super(corePoolSize, new NamedThreadFactory(threadNamePrefix));
         this.workerCount = corePoolSize;
-        setMaximumPoolSize(maxPoolSize);
+        setMaximumPoolSize(corePoolSize * 2);
         setKeepAliveTime(1, TimeUnit.MINUTES);
     }
 
@@ -40,10 +35,10 @@ public class PlatformThreadPoolJobRunrExecutor extends java.util.concurrent.Sche
     }
 
     @Override
-    public void stop(Duration awaitTimeout) {
+    public void stop() {
         shutdown();
         try {
-            if (!awaitTermination(awaitTimeout.getSeconds(), TimeUnit.SECONDS)) {
+            if (!awaitTermination(10, TimeUnit.SECONDS)) {
                 shutdownNow();
             }
         } catch (InterruptedException e) {
@@ -62,7 +57,7 @@ public class PlatformThreadPoolJobRunrExecutor extends java.util.concurrent.Sche
         private final String poolName;
         private final ThreadFactory threadFactory;
 
-        NamedThreadFactory(String poolName) {
+        public NamedThreadFactory(String poolName) {
             this.poolName = poolName;
             threadFactory = Executors.defaultThreadFactory();
         }
