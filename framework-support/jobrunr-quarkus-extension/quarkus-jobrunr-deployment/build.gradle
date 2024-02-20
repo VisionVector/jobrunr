@@ -7,21 +7,27 @@ plugins {
 }
 
 compileJava {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
     options.release = 17
 }
 
 compileTestJava {
-    options.release = 17
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 dependencies {
     api platform(project(':platform'))
-    api platform('io.quarkus:quarkus-bom:3.27.0')
+    api platform('io.quarkus:quarkus-bom:3.7.3')
 
     api project(':core')
-    implementation project(':framework-support:jobrunr-quarkus-extension:quarkus-jobrunr')
+    api project(':framework-support:jobrunr-quarkus-extension:quarkus-jobrunr')
     // why: https://quarkus.io/guides/building-my-first-extension
-    implementation 'io.quarkus:quarkus-smallrye-health-deployment'
+    api 'io.quarkus:quarkus-core-deployment'
+    api 'io.quarkus:quarkus-arc-deployment'
+    api 'io.quarkus:quarkus-smallrye-health-spi'
+
     testImplementation 'io.quarkus:quarkus-smallrye-health'
 }
 

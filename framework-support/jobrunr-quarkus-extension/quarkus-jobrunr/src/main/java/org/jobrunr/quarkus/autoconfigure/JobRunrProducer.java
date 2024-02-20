@@ -1,26 +1,39 @@
 package org.jobrunr.quarkus.autoconfigure;
 
 import io.quarkus.arc.DefaultBean;
-import io.quarkus.arc.lookup.LookupIfProperty;
 import jakarta.enterprise.inject.Produces;
+import jakarta.enterprise.inject.spi.CDI;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.jobrunr.dashboard.JobRunrDashboardWebServer;
+import org.jobrunr.dashboard.JobRunrDashboardWebServerConfiguration;
 import org.jobrunr.jobs.details.CachingJobDetailsGenerator;
 import org.jobrunr.jobs.details.JobDetailsGenerator;
+import org.jobrunr.jobs.filters.RetryFilter;
 import org.jobrunr.jobs.mappers.JobMapper;
-import org.jobrunr.kotlin.utils.mapper.KotlinxSerializationJsonMapper;
 import org.jobrunr.scheduling.JobRequestScheduler;
 import org.jobrunr.scheduling.JobScheduler;
+import org.jobrunr.server.BackgroundJobServer;
+import org.jobrunr.server.BackgroundJobServerConfiguration;
+import org.jobrunr.server.JobActivator;
+import org.jobrunr.server.configuration.BackgroundJobServerThreadType;
+import org.jobrunr.server.configuration.DefaultBackgroundJobServerWorkerPolicy;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.utils.mapper.JsonMapper;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
 import org.jobrunr.utils.mapper.jsonb.JsonbJsonMapper;
-import org.jobrunr.utils.reflection.ReflectionUtils;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
+import static org.jobrunr.dashboard.JobRunrDashboardWebServerConfiguration.usingStandardDashboardConfiguration;
+import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
+import static org.jobrunr.utils.reflection.ReflectionUtils.newInstance;
 
 @Singleton
 public class JobRunrProducer {
+
+    @Inject
+    JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
 
     @Inject
     JobRunrRuntimeConfiguration jobRunrRuntimeConfiguration;
@@ -28,10 +41,9 @@ public class JobRunrProducer {
     @Produces
     @DefaultBean
     @Singleton
-    @LookupIfProperty(name = "quarkus.jobrunr.job-scheduler.enabled", stringValue = "true", lookupIfMissing = true)
     public JobScheduler jobScheduler(StorageProvider storageProvider) {
-        if (jobRunrRuntimeConfiguration.jobScheduler().enabled()) {
-            final JobDetailsGenerator jobDetailsGenerator = ReflectionUtils.newInstance(jobRunrRuntimeConfiguration.jobScheduler().jobDetailsGenerator().orElse(CachingJobDetailsGenerator.class.getName()));
+        if (jobRunrBuildTimeConfiguration.jobScheduler().enabled()) {
+            final JobDetailsGenerator jobDetailsGenerator = newInstance(jobRunrRuntimeConfiguration.jobScheduler().jobDetailsGenerator().orElse(CachingJobDetailsGenerator.class.getName()));
             return new JobScheduler(storageProvider, jobDetailsGenerator, emptyList());
         }
         return null;
@@ -40,12 +52,86 @@ public class JobRunrProducer {
     @Produces
     @DefaultBean
     @Singleton
-    @LookupIfProperty(name = "quarkus.jobrunr.job-scheduler.enabled", stringValue = "true", lookupIfMissing = true)
     public JobRequestScheduler jobRequestScheduler(StorageProvider storageProvider) {
-        if (jobRunrRuntimeConfiguration.jobScheduler().enabled()) {
+        if (jobRunrBuildTimeConfiguration.jobScheduler().enabled()) {
             return new JobRequestScheduler(storageProvider, emptyList());
         }
         return null;
+    }
+
+    @Produces
+    @DefaultBean
+    @Singleton
+    BackgroundJobServerConfiguration backgroundJobServerConfiguration() {
+        if (jobRunrBuildTimeConfiguration.backgroundJobServer().enabled()) {
+            final BackgroundJobServerConfiguration backgroundJobServerConfiguration = usingStandardBackgroundJobServerConfiguration();
+
+            BackgroundJobServerThreadType threadType = jobRunrRuntimeConfiguration.backgroundJobServer().threadType().orElse(BackgroundJobServerThreadType.getDefaultThreadType());
+            int workerCount = jobRunrRuntimeConfiguration.backgroundJobServer().workerCount().orElse(threadType.getDefaultWorkerCount());
+            backgroundJobServerConfiguration.andBackgroundJobServerWorkerPolicy(new DefaultBackgroundJobServerWorkerPolicy(workerCount, threadType));
+
+            jobRunrRuntimeConfiguration.backgroundJobServer().name().ifPresent(backgroundJobServerConfiguration::andName);
+            jobRunrRuntimeConfiguration.backgroundJobServer().pollIntervalInSeconds().ifPresent(backgroundJobServerConfiguration::andPollIntervalInSeconds);
+            jobRunrRuntimeConfiguration.backgroundJobServer().deleteSucceededJobsAfter().ifPresent(backgroundJobServerConfiguration::andDeleteSucceededJobsAfter);
+            jobRunrRuntimeConfiguration.backgroundJobServer().permanentlyDeleteDeletedJobsAfter().ifPresent(backgroundJobServerConfiguration::andPermanentlyDeleteDeletedJobsAfter);
+            jobRunrRuntimeConfiguration.backgroundJobServer().scheduledJobsRequestSize().ifPresent(backgroundJobServerConfiguration::andScheduledJobsRequestSize);
+            jobRunrRuntimeConfiguration.backgroundJobServer().orphanedJobsRequestSize().ifPresent(backgroundJobServerConfiguration::andOrphanedJobsRequestSize);
+            jobRunrRuntimeConfiguration.backgroundJobServer().succeededJobRequestSize().ifPresent(backgroundJobServerConfiguration::andSucceededJobsRequestSize);
+            return backgroundJobServerConfiguration;
+        }
+        return null;
+    }
+
+    @Produces
+    @DefaultBean
+    @Singleton
+    BackgroundJobServer backgroundJobServer(StorageProvider storageProvider, JsonMapper jobRunrJsonMapper, JobActivator jobActivator, BackgroundJobServerConfiguration backgroundJobServerConfiguration) {
+        if (jobRunrBuildTimeConfiguration.backgroundJobServer().enabled()) {
+            int defaultNbrOfRetries = jobRunrRuntimeConfiguration.jobs().defaultNumberOfRetries().orElse(RetryFilter.DEFAULT_NBR_OF_RETRIES);
+            int retryBackOffTimeSeed = jobRunrRuntimeConfiguration.jobs().retryBackOffTimeSeed().orElse(RetryFilter.DEFAULT_BACKOFF_POLICY_TIME_SEED);
+            BackgroundJobServer backgroundJobServer = new BackgroundJobServer(storageProvider, jobRunrJsonMapper, jobActivator, backgroundJobServerConfiguration);
+            backgroundJobServer.setJobFilters(singletonList(new RetryFilter(defaultNbrOfRetries, retryBackOffTimeSeed)));
+            return backgroundJobServer;
+        }
+        return null;
+    }
+
+    @Produces
+    @DefaultBean
+    @Singleton
+    JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration() {
+        if (jobRunrBuildTimeConfiguration.dashboard().enabled()) {
+            final JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration = usingStandardDashboardConfiguration();
+            jobRunrRuntimeConfiguration.dashboard().port().ifPresent(dashboardWebServerConfiguration::andPort);
+            if (jobRunrRuntimeConfiguration.dashboard().username().isPresent() && jobRunrRuntimeConfiguration.dashboard().password().isPresent()) {
+                dashboardWebServerConfiguration.andBasicAuthentication(jobRunrRuntimeConfiguration.dashboard().username().get(), jobRunrRuntimeConfiguration.dashboard().password().get());
+            }
+            dashboardWebServerConfiguration.andAllowAnonymousDataUsage(jobRunrRuntimeConfiguration.miscellaneous().allowAnonymousDataUsage());
+            return dashboardWebServerConfiguration;
+        }
+        return null;
+    }
+
+    @Produces
+    @DefaultBean
+    @Singleton
+    JobRunrDashboardWebServer dashboardWebServer(StorageProvider storageProvider, JsonMapper jobRunrJsonMapper, JobRunrDashboardWebServerConfiguration dashboardWebServerConfiguration) {
+        if (jobRunrBuildTimeConfiguration.dashboard().enabled()) {
+            return new JobRunrDashboardWebServer(storageProvider, jobRunrJsonMapper, dashboardWebServerConfiguration);
+        }
+        return null;
+    }
+
+    @Produces
+    @DefaultBean
+    @Singleton
+    public JobActivator jobActivator() {
+        return new JobActivator() {
+            @Override
+            public <T> T activateJob(Class<T> aClass) {
+                return CDI.current().select(aClass).get();
+            }
+        };
     }
 
     @Produces
@@ -72,16 +158,6 @@ public class JobRunrProducer {
         @Singleton
         public JsonMapper jobRunrJsonMapper() {
             return new JacksonJsonMapper();
-        }
-
-    }
-
-    public static class JobRunrKotlinxSerializataionJsonMapperProducer {
-        @Produces
-        @DefaultBean
-        @Singleton
-        public JsonMapper jobRunrJsonMapper() {
-            return new KotlinxSerializationJsonMapper();
         }
 
     }
