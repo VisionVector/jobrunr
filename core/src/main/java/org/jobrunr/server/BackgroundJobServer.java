@@ -6,18 +6,14 @@ import org.jobrunr.jobs.filters.JobFilter;
 import org.jobrunr.server.dashboard.DashboardNotificationManager;
 import org.jobrunr.server.jmx.BackgroundJobServerMBean;
 import org.jobrunr.server.jmx.JobServerStats;
-import org.jobrunr.server.runner.BackgroundJobRunner;
-import org.jobrunr.server.runner.BackgroundJobWithIocRunner;
-import org.jobrunr.server.runner.BackgroundJobWithoutIocRunner;
-import org.jobrunr.server.runner.BackgroundStaticFieldJobWithoutIocRunner;
-import org.jobrunr.server.runner.BackgroundStaticJobWithoutIocRunner;
+import org.jobrunr.server.runner.*;
 import org.jobrunr.server.strategy.WorkDistributionStrategy;
 import org.jobrunr.server.tasks.CheckForNewJobRunrVersion;
 import org.jobrunr.server.tasks.CheckIfAllJobsExistTask;
 import org.jobrunr.server.tasks.CreateClusterIdIfNotExists;
 import org.jobrunr.server.tasks.MigrateFromV5toV6Task;
 import org.jobrunr.server.threadpool.JobRunrExecutor;
-import org.jobrunr.server.threadpool.PlatformThreadPoolJobRunrExecutor;
+import org.jobrunr.server.threadpool.ScheduledThreadPoolJobRunrExecutor;
 import org.jobrunr.storage.BackgroundJobServerStatus;
 import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.storage.ThreadSafeStorageProvider;
@@ -36,7 +32,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 import static java.lang.Integer.compare;
-import static java.lang.Math.min;
 import static java.util.Arrays.asList;
 import static java.util.Spliterators.spliteratorUnknownSize;
 import static java.util.stream.StreamSupport.stream;
@@ -48,7 +43,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BackgroundJobServer.class);
 
-    private final BackgroundJobServerConfigurationReader configuration;
+    private final BackgroundJobServerConfiguration configuration;
     private final StorageProvider storageProvider;
     private final DashboardNotificationManager dashboardNotificationManager;
     private final JsonMapper jsonMapper;
@@ -75,34 +70,27 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     public BackgroundJobServer(StorageProvider storageProvider, JsonMapper jsonMapper, JobActivator jobActivator, BackgroundJobServerConfiguration configuration) {
-        this(storageProvider, jsonMapper, jobActivator, new BackgroundJobServerConfigurationReader(configuration));
-    }
-
-    protected BackgroundJobServer(StorageProvider storageProvider, JsonMapper jsonMapper, JobActivator jobActivator, BackgroundJobServerConfigurationReader configuration) {
         if (storageProvider == null)
             throw new IllegalArgumentException("A StorageProvider is required to use a BackgroundJobServer. Please see the documentation on how to setup a job StorageProvider.");
 
         this.configuration = configuration;
         this.storageProvider = new ThreadSafeStorageProvider(storageProvider);
-        this.dashboardNotificationManager = new DashboardNotificationManager(this.configuration.getId(), storageProvider);
+        this.dashboardNotificationManager = new DashboardNotificationManager(configuration.getId(), storageProvider);
         this.jsonMapper = jsonMapper;
         this.backgroundJobRunners = initializeBackgroundJobRunners(jobActivator);
         this.jobDefaultFilters = new JobDefaultFilters();
         this.jobServerStats = new JobServerStats();
-        this.workDistributionStrategy = createWorkDistributionStrategy();
+        this.workDistributionStrategy = createWorkDistributionStrategy(configuration);
         this.serverZooKeeper = createServerZooKeeper();
         this.jobZooKeeper = createJobZooKeeper();
         this.backgroundJobPerformerFactory = loadBackgroundJobPerformerFactory();
         this.lifecycleLock = new BackgroundJobServerLifecycleLock();
-        this.storageProvider.validatePollInterval(this.configuration.getPollInterval());
     }
 
-    @Override
     public UUID getId() {
         return configuration.getId();
     }
 
-    @Override
     public void start() {
         start(true);
     }
@@ -119,7 +107,6 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         }
     }
 
-    @Override
     public void pauseProcessing() {
         if (isStopped()) throw new IllegalStateException("First start the BackgroundJobServer before pausing");
         if (isPaused()) return;
@@ -130,7 +117,6 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         }
     }
 
-    @Override
     public void resumeProcessing() {
         if (isStopped()) throw new IllegalStateException("First start the BackgroundJobServer before resuming");
         if (isProcessing()) return;
@@ -141,7 +127,6 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         }
     }
 
-    @Override
     public void stop() {
         if (isStopped()) return;
         try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
@@ -155,29 +140,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         }
     }
 
-    boolean isStarted() {
-        return !isStopped();
-    }
-
-    boolean isStopped() {
-        if (isStopping()) return true;
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return zookeeperThreadPool == null;
-        }
-    }
-
-    boolean isPaused() {
-        return !isProcessing();
-    }
-
-    boolean isProcessing() {
-        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
-            return isRunning;
-        }
-    }
-
     public boolean isAnnounced() {
-        if (isStopping()) return false;
         try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
             return isMaster != null;
         }
@@ -205,18 +168,15 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         }
     }
 
-    @Override
     public boolean isRunning() {
-        if (isStopping()) return false;
         try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
             return isRunning;
         }
     }
 
-    @Override
     public BackgroundJobServerStatus getServerStatus() {
         return new BackgroundJobServerStatus(configuration.getId(), configuration.getName(), workDistributionStrategy.getWorkerCount(),
-                (int) configuration.getPollInterval().getSeconds(), configuration.getDeleteSucceededJobsAfter(), configuration.getPermanentlyDeleteDeletedJobsAfter(),
+                configuration.getPollIntervalInSeconds(), configuration.getDeleteSucceededJobsAfter(), configuration.getPermanentlyDeleteDeletedJobsAfter(),
                 firstHeartbeat, Instant.now(), isRunning, jobServerStats);
     }
 
@@ -228,7 +188,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         return storageProvider;
     }
 
-    public BackgroundJobServerConfigurationReader getConfiguration() {
+    public BackgroundJobServerConfiguration getConfiguration() {
         return configuration;
     }
 
@@ -266,12 +226,32 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         LOGGER.debug("Submitted BackgroundJobPerformer for job {} to executor service", job.getId());
     }
 
+    boolean isStarted() {
+        return !isStopped();
+    }
+
+    boolean isStopped() {
+        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
+            return zookeeperThreadPool == null;
+        }
+    }
+
+    boolean isPaused() {
+        return !isProcessing();
+    }
+
+    boolean isProcessing() {
+        try (BackgroundJobServerLifecycleLock ignored = lifecycleLock.lock()) {
+            return isRunning;
+        }
+    }
+
     private void startZooKeepers() {
-        zookeeperThreadPool = new PlatformThreadPoolJobRunrExecutor(2, "backgroundjob-zookeeper-pool");
+        zookeeperThreadPool = new ScheduledThreadPoolJobRunrExecutor(2, "backgroundjob-zookeeper-pool");
         // why fixedDelay: in case of long stop-the-world garbage collections, the zookeeper tasks will queue up
         // and all will be launched one after another
-        zookeeperThreadPool.scheduleWithFixedDelay(serverZooKeeper, 0, configuration.getPollInterval().toMillis(), TimeUnit.MILLISECONDS);
-        zookeeperThreadPool.scheduleWithFixedDelay(jobZooKeeper, min(configuration.getPollInterval().toMillis() / 5, 1000), configuration.getPollInterval().toMillis(), TimeUnit.MILLISECONDS);
+        zookeeperThreadPool.scheduleWithFixedDelay(serverZooKeeper, 0, configuration.getPollIntervalInSeconds(), TimeUnit.SECONDS);
+        zookeeperThreadPool.scheduleWithFixedDelay(jobZooKeeper, 1, configuration.getPollIntervalInSeconds(), TimeUnit.SECONDS);
         zookeeperThreadPool.scheduleWithFixedDelay(new CheckForNewJobRunrVersion(this), 1, 8, TimeUnit.HOURS);
     }
 
@@ -282,7 +262,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
     }
 
     private void startWorkers() {
-        jobExecutor = configuration.getBackgroundJobServerWorkerPolicy().toJobRunrExecutor();
+        jobExecutor = loadJobRunrExecutor();
         jobExecutor.start();
     }
 
@@ -336,7 +316,7 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
         return new JobZooKeeper(this);
     }
 
-    private WorkDistributionStrategy createWorkDistributionStrategy() {
+    private WorkDistributionStrategy createWorkDistributionStrategy(BackgroundJobServerConfiguration configuration) {
         return configuration.getBackgroundJobServerWorkerPolicy().toWorkDistributionStrategy(this);
     }
 
@@ -347,8 +327,11 @@ public class BackgroundJobServer implements BackgroundJobServerMBean {
                 .orElseGet(BasicBackgroundJobPerformerFactory::new);
     }
 
-    private boolean isStopping() {
-        return jobExecutor != null && jobExecutor.isStopping();
+    private JobRunrExecutor loadJobRunrExecutor() {
+        ServiceLoader<JobRunrExecutor> serviceLoader = ServiceLoader.load(JobRunrExecutor.class);
+        return stream(spliteratorUnknownSize(serviceLoader.iterator(), Spliterator.ORDERED), false)
+                .min((a, b) -> compare(b.getPriority(), a.getPriority()))
+                .orElseGet(() -> new ScheduledThreadPoolJobRunrExecutor(workDistributionStrategy.getWorkerCount(), "backgroundjob-worker-pool"));
     }
 
     private static class BackgroundJobServerLifecycleLock implements AutoCloseable {

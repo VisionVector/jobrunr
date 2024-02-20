@@ -1,15 +1,21 @@
-import {BrowserRouter, Route, Routes} from "react-router-dom";
-import {createRoot} from 'react-dom/client';
-import AdminUI from "layouts/Admin.js";
+import React from 'react';
+import ReactDOM from 'react-dom';
+
+import {createBrowserHistory} from "history";
+import {Route, Router, Switch} from "react-router-dom";
+
 import "assets/css/material-dashboard-react.css?v=1.8.1";
 import "assets/css/androidstudio.css";
 
-const root = createRoot(document.getElementById("root")); // createRoot(container!) if you use TypeScript
+import AdminUI from "layouts/Admin.js";
 
-root.render(
-    <BrowserRouter>
-        <Routes>
-            <Route path="/dashboard/*" element={<AdminUI/>}/>
-        </Routes>
-    </BrowserRouter>
+const hist = createBrowserHistory();
+
+ReactDOM.render(
+    <Router history={hist}>
+        <Switch>
+            <Route path="/dashboard" component={AdminUI} />
+        </Switch>
+    </Router>,
+    document.getElementById("root")
 );

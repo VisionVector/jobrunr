@@ -8,22 +8,13 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.ListIterator;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.joining;
 import static org.jobrunr.JobRunrException.shouldNotHappenException;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.createObjectViaMethod;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.findParamTypesFromDescriptor;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.findParamTypesFromDescriptorAsArray;
-import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.toFQClassName;
-import static org.jobrunr.utils.reflection.ReflectionUtils.getValueFromField;
-import static org.jobrunr.utils.reflection.ReflectionUtils.isClassAssignableToObject;
-import static org.jobrunr.utils.reflection.ReflectionUtils.toClass;
+import static org.jobrunr.jobs.details.JobDetailsGeneratorUtils.*;
+import static org.jobrunr.utils.reflection.ReflectionUtils.*;
 
 public class JobDetailsInstruction extends VisitMethodInstruction {
 
@@ -35,9 +26,9 @@ public class JobDetailsInstruction extends VisitMethodInstruction {
 
     @Override
     public Object invokeInstruction() {
-        if (!isLastJobDetailsInstruction() && isVoidInstruction()) {
+        if (!isLastInstruction() && isVoidInstruction()) {
             throw new JobRunrException("JobRunr only supports enqueueing/scheduling of one method");
-        } else if (isLastJobDetailsInstruction()) {
+        } else if (isLastInstruction()) {
             jobDetailsBuilder.setClassName(getClassName());
             jobDetailsBuilder.setMethodName(getMethodName());
             jobDetailsBuilder.setJobParameters(getJobParameters());
@@ -79,14 +70,14 @@ public class JobDetailsInstruction extends VisitMethodInstruction {
         return name;
     }
 
-    protected Object getObject() {
+    private Object getObject() {
         Class<?>[] paramTypes = findParamTypesFromDescriptorAsArray(descriptor);
         final Object ownerObject = jobDetailsBuilder.getStack().remove(jobDetailsBuilder.getStack().size() - 1 - paramTypes.length);
         return createObjectViaMethod(ownerObject, name, paramTypes, getParametersUsingParamTypes(paramTypes).toArray());
     }
 
     private Optional<String> findInheritedClassName(String className) {
-        if (jobDetailsBuilder.getLocalVariable(0) != null && jobDetailsBuilder.getLocalVariable(0).getClass().getDeclaredFields().length > 0) {
+        if (jobDetailsBuilder.getLocalVariable(0) != null) {
             final Field declaredField = jobDetailsBuilder.getLocalVariable(0).getClass().getDeclaredFields()[0];
             final Object valueFromField = getValueFromField(declaredField, jobDetailsBuilder.getLocalVariable(0));
             if (toClass(className).isAssignableFrom(valueFromField.getClass())) {
@@ -96,7 +87,7 @@ public class JobDetailsInstruction extends VisitMethodInstruction {
         return Optional.empty();
     }
 
-    protected List<JobParameter> getJobParameters() {
+    private List<JobParameter> getJobParameters() {
         final List<Class<?>> paramTypesFromDescriptor = findParamTypesFromDescriptor(descriptor);
         final LinkedList<Class<?>> paramTypes = new LinkedList<>(paramTypesFromDescriptor);
 

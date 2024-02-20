@@ -364,14 +364,14 @@ public class BackgroundJobRequest {
      * Deletes the recurring job based on the given id.
      * <h5>An example:</h5>
      * <pre>{@code
-     *      BackgroundJobRequest.deleteRecurringJob("my-recurring-job"));
+     *      BackgroundJobRequest.delete("my-recurring-job"));
      * }</pre>
      *
      * @param id the id of the recurring job to delete
      */
-    public static void deleteRecurringJob(String id) {
+    public static void delete(String id) {
         verifyJobScheduler();
-        jobRequestScheduler.deleteRecurringJob(id);
+        jobRequestScheduler.delete(id);
     }
 
     private static void verifyJobScheduler() {

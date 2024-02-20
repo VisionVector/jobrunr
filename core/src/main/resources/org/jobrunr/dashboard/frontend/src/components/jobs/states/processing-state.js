@@ -1,45 +1,79 @@
-import {useState} from "react";
-import {styled} from "@mui/material/styles";
-import LinearProgress, {linearProgressClasses} from '@mui/material/LinearProgress';
+import React from "react";
+import Typography from "@material-ui/core/Typography";
+import Accordion from "@material-ui/core/Accordion";
+import AccordionSummary from "@material-ui/core/AccordionSummary";
+import AccordionDetails from "@material-ui/core/AccordionDetails";
+import ExpandMore from "@material-ui/icons/ExpandMore";
+import LinearProgress from '@material-ui/core/LinearProgress';
+import Alert from "@material-ui/lab/Alert";
 import TimeAgo from "react-timeago/lib";
-import {JobState} from "./job-state";
+import {makeStyles, withStyles} from '@material-ui/core/styles';
+import {Cogs} from "mdi-material-ui";
+import SwitchableTimeAgo from "../../utils/time-ago";
 
-const Console = styled("div")(() => ({
-    boxSizing: 'border-box',
-    width: '100%',
-    color: '#fff',
-    backgroundColor: '#113462',
-    padding: '16px',
-    '& > dl': {
-        fontFamily: "'Courier New', Courier, monospace",
-        fontSize: '85%',
-        margin: '0',
+const useStyles = makeStyles(() => ({
+    primaryHeading: {
+        textTransform: "none",
+        lineHeight: "inherit"
     },
-    '& > dl dt': {
-        float: 'left',
-        clear: 'left',
-        width: '200px',
-        textAlign: 'right',
-        color: '#3885b7',
-        margin: '-0.1em 0',
+    secondaryHeading: {
+        alignSelf: 'center',
+        marginLeft: 'auto'
     },
-    '& > dl dd': {
-        margin: '-0.2em 0 -0.2em 220px'
+    alert: {
+        padding: 0
     },
-    '& > dl.WARN dd': {
-        color: 'orange'
+    expansionPanel: {
+        flexDirection: 'column',
+        padding: 0
     },
-    '& > dl.ERROR dd': {
-        color: 'red'
+    processing: {
+        color: "rgb(102, 60, 0)",
+        backgroundColor: "rgb(255, 244, 229)",
+        minHeight: 56
+    },
+    details: {
+        padding: '24px 0 24px 24px'
+    },
+    console: {
+        boxSizing: 'border-box',
+        width: '100%',
+        color: '#fff',
+        backgroundColor: '#113462',
+        padding: '24px 0 24px 24px',
+        '& > dl': {
+            fontFamily: "'Courier New', Courier, monospace",
+            fontSize: '85%',
+            margin: '0',
+        },
+        '& > dl dt': {
+            float: 'left',
+            clear: 'left',
+            width: '200px',
+            textAlign: 'right',
+            color: '#3885b7',
+            margin: '-0.1em 0',
+        },
+        '& > dl dd': {
+            margin: '-0.2em 0 -0.2em 220px'
+        },
+        '& > dl.WARN dd': {
+            color: 'orange'
+        },
+        '& > dl.ERROR dd': {
+            color: 'red'
+        }
     }
 }));
 
-const ColoredLinearProgress = styled(LinearProgress)(() => ({
-    height: '7px',
-    [`& .${linearProgressClasses.barColorPrimary}`]: {
+const ColoredLinearProgress = withStyles({
+    root: {
+        height: '7px'
+    },
+    barColorPrimary: {
         backgroundColor: '#78b869'
-    }
-}));
+    },
+})(LinearProgress);
 
 const getLogs = (job, index) => {
     if (job.metadata && job.metadata['jobRunrDashboardLog-' + (index + 1)]) {
@@ -55,48 +89,58 @@ const getProgressBar = (job, index) => {
     return null;
 }
 
-const Processing = ({index, job, jobState}) => {
-    const [expanded, setExpanded] = useState(job.jobHistory.length === (index + 1));
+const Processing = (props) => {
+    const classes = useStyles();
+    const index = props.index;
+    const job = props.job;
+    const jobState = props.jobState;
+    const [expanded, setExpanded] = React.useState(job.jobHistory.length === (index + 1));
     const logs = getLogs(job, index);
     const progressBar = getProgressBar(job, index);
+    const processingIcon = <Cogs/>
 
     const handleChange = () => {
         setExpanded(!expanded);
     };
 
     return (
-        <JobState
-            expanded={expanded}
-            onChange={handleChange}
-            title="Processing job"
-            state="processing"
-            date={jobState.createdAt}
-            removeDetailsPadding
-        >
-            {progressBar &&
+        <Accordion expanded={expanded} onChange={handleChange}>
+            <AccordionSummary
+                className={classes.processing}
+                id="processing-panel-header"
+                expandIcon={<ExpandMore/>}
+                aria-controls="processing-panel-content"
+            >
+                <Alert className={classes.alert} severity="warning" icon={processingIcon}>
+                    <Typography className={classes.primaryHeading} variant="h6">
+                        Processing job
+                    </Typography>
+                </Alert>
+                <Typography className={classes.secondaryHeading}>
+                    <SwitchableTimeAgo date={new Date(jobState.createdAt)} />
+                </Typography>
+            </AccordionSummary>
+            <AccordionDetails className={classes.expansionPanel}>
+                {progressBar &&
                 <ColoredLinearProgress variant="determinate" value={progressBar.progress}/>
-            }
-            <div style={{padding: "16px"}}>
-                Job is processing on server <code
-                style={{fontSize: 'large'}}>{jobState.serverId} {jobState.serverName && <> ({jobState.serverName})</>}</code>
-            </div>
-            {logs.length > 0 &&
-                <Console>
+                }
+                <div className={classes.details}>
+                    Job is processing on server <code style={{fontSize: 'large'}}>{jobState.serverId} {jobState.serverName && <> ({jobState.serverName})</>}</code>
+                </div>
+                {logs.length > 0 &&
+                <div className={classes.console}>
                     {logs.map((log) => (
                         <dl key={log.logInstant} className={log.level}>
-                            <dt>
-                                <TimeAgo
-                                    date={new Date(log.logInstant)} now={() => new Date(jobState.createdAt)}
-                                    live="false"
-                                    formatter={(a, b, c) => a > 1 ? `+${a} ${b}s` : `+${a} ${b}`}
-                                />
+                            <dt><TimeAgo date={new Date(log.logInstant)} now={() => new Date(jobState.createdAt)}
+                                         live="false" formatter={(a, b, c) => a > 1 ? `+${a} ${b}s` : `+${a} ${b}`}/>
                             </dt>
                             <dd>{log.logMessage}</dd>
                         </dl>
                     ))}
-                </Console>
-            }
-        </JobState>
+                </div>
+                }
+            </AccordionDetails>
+        </Accordion>
     )
 };
 

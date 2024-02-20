@@ -8,21 +8,22 @@ import org.jobrunr.JobRunrAssertions.assertThat
 import org.jobrunr.configuration.JobRunr
 import org.jobrunr.jobs.mappers.JobMapper
 import org.jobrunr.jobs.states.StateName.*
+import org.jobrunr.scheduling.cron.Cron
 import org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration
 import org.jobrunr.server.JobActivator
 import org.jobrunr.storage.InMemoryStorageProvider
-import org.jobrunr.storage.Paging.AmountBasedList.ascOnUpdatedAt
+import org.jobrunr.storage.PageRequest
+import org.jobrunr.storage.StorageProviderForTest
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
-import java.time.Duration.ofMillis
 import java.time.Instant.now
 import java.util.concurrent.TimeUnit
 
 class JobSchedulerTest {
 
     @Mock
-    private val storageProvider = InMemoryStorageProvider().also {
+    private val storageProvider = StorageProviderForTest(InMemoryStorageProvider()).also {
         it.setJobMapper(JobMapper(JacksonJsonMapper()))
     }
 
@@ -31,7 +32,7 @@ class JobSchedulerTest {
         .useJobActivator(object : JobActivator {
             override fun <T : Any> activateJob(type: Class<T>): T? = get(type)
         })
-        .useBackgroundJobServer(usingStandardBackgroundJobServerConfiguration().andPollInterval(ofMillis(200)))
+        .useBackgroundJobServer(usingStandardBackgroundJobServerConfiguration().andPollIntervalInSeconds(5))
         .initialize()
         .jobScheduler
 
@@ -138,13 +139,13 @@ class JobSchedulerTest {
         val amount = 2
         val text = "foo"
 
-        jobScheduler.scheduleRecurrently("*/2 * * * * *") { println("$text: $amount") }
+        jobScheduler.scheduleRecurrently(Cron.every15seconds()) { println("$text: $amount") }
 
         await().atMost(35, TimeUnit.SECONDS).until {
-            storageProvider.countJobs(SUCCEEDED) >= 1L
+            storageProvider.countJobs(SUCCEEDED) == 1L
         }
 
-        val job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000))[0]
+        val job = storageProvider.getJobs(SUCCEEDED, PageRequest.ascOnUpdatedAt(1000))[0]
         assertThat(job)
             .hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED)
     }
@@ -152,12 +153,12 @@ class JobSchedulerTest {
     @Test
     fun `test schedule with polymorphism`() {
         val recurringJob = PrintlnRecurringJob()
-        recurringJob.schedule("*/2 * * * * *")
+        recurringJob.schedule(Cron.every15seconds())
 
         await().atMost(35, TimeUnit.SECONDS).until {
-            storageProvider.countJobs(SUCCEEDED) >= 1L
+            storageProvider.countJobs(SUCCEEDED) == 1L
         }
-        val job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000))[0]
+        val job = storageProvider.getJobs(SUCCEEDED, PageRequest.ascOnUpdatedAt(1000))[0]
         assertThat(job)
             .hasStates(SCHEDULED, ENQUEUED, PROCESSING, SUCCEEDED)
     }
@@ -169,7 +170,7 @@ class JobSchedulerTest {
         await().until {
             storageProvider.countJobs(SUCCEEDED) == 1L
         }
-        val job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000))[0]
+        val job = storageProvider.getJobs(SUCCEEDED, PageRequest.ascOnUpdatedAt(1000))[0]
         assertThat(job)
             .hasStates(ENQUEUED, PROCESSING, SUCCEEDED)
     }
@@ -182,7 +183,7 @@ class JobSchedulerTest {
         await().until {
             storageProvider.countJobs(SUCCEEDED) == 1L
         }
-        val job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000))[0]
+        val job = storageProvider.getJobs(SUCCEEDED, PageRequest.ascOnUpdatedAt(1000))[0]
         assertThat(job)
             .hasStates(ENQUEUED, PROCESSING, SUCCEEDED)
     }

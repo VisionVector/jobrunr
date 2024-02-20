@@ -1,6 +1,5 @@
 package org.jobrunr.quarkus.autoconfigure;
 
-import org.assertj.core.api.Assertions;
 import org.jobrunr.server.BackgroundJobServerConfiguration;
 import org.jobrunr.server.JobActivator;
 import org.jobrunr.storage.StorageProvider;
@@ -17,11 +16,8 @@ import java.util.Optional;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.dashboard.JobRunrDashboardWebServerConfiguration.usingStandardDashboardConfiguration;
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 import static org.mockito.internal.util.reflection.Whitebox.getInternalState;
 import static org.mockito.internal.util.reflection.Whitebox.setInternalState;
 
@@ -30,30 +26,9 @@ class JobRunrProducerTest {
 
     JobRunrProducer jobRunrProducer;
 
-    @Mock
     JobRunrBuildTimeConfiguration jobRunrBuildTimeConfiguration;
-    @Mock
-    JobRunrBuildTimeConfiguration.JobSchedulerConfiguration jobSchedulerBuildTimeConfiguration;
-    @Mock
-    JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerBuildTimeConfiguration;
-    @Mock
-    JobRunrBuildTimeConfiguration.DashboardConfiguration dashboardBuildTimeConfiguration;
 
-
-    @Mock
     JobRunrRuntimeConfiguration jobRunrRuntimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.DatabaseConfiguration databaseRunTimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.JobsConfiguration jobsRunTimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.JobSchedulerConfiguration jobSchedulerRunTimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.BackgroundJobServerConfiguration backgroundJobServerRunTimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.DashboardConfiguration dashboardRunTimeConfiguration;
-    @Mock
-    JobRunrRuntimeConfiguration.MiscellaneousConfiguration miscellaneousRunTimeConfiguration;
 
     @Mock
     StorageProvider storageProvider;
@@ -66,16 +41,33 @@ class JobRunrProducerTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(jobRunrBuildTimeConfiguration.jobScheduler()).thenReturn(jobSchedulerBuildTimeConfiguration);
-        lenient().when(jobRunrBuildTimeConfiguration.backgroundJobServer()).thenReturn(backgroundJobServerBuildTimeConfiguration);
-        lenient().when(jobRunrBuildTimeConfiguration.dashboard()).thenReturn(dashboardBuildTimeConfiguration);
+        jobRunrBuildTimeConfiguration = new JobRunrBuildTimeConfiguration();
+        jobRunrBuildTimeConfiguration.jobScheduler = new JobRunrBuildTimeConfiguration.JobSchedulerConfiguration();
+        jobRunrBuildTimeConfiguration.backgroundJobServer = new JobRunrBuildTimeConfiguration.BackgroundJobServerConfiguration();
+        jobRunrBuildTimeConfiguration.dashboard = new JobRunrBuildTimeConfiguration.DashboardConfiguration();
 
-        lenient().when(jobRunrRuntimeConfiguration.database()).thenReturn(databaseRunTimeConfiguration);
-        lenient().when(jobRunrRuntimeConfiguration.jobs()).thenReturn(jobsRunTimeConfiguration);
-        lenient().when(jobRunrRuntimeConfiguration.jobScheduler()).thenReturn(jobSchedulerRunTimeConfiguration);
-        lenient().when(jobRunrRuntimeConfiguration.backgroundJobServer()).thenReturn(backgroundJobServerRunTimeConfiguration);
-        lenient().when(jobRunrRuntimeConfiguration.dashboard()).thenReturn(dashboardRunTimeConfiguration);
-        lenient().when(jobRunrRuntimeConfiguration.miscellaneous()).thenReturn(miscellaneousRunTimeConfiguration);
+        jobRunrRuntimeConfiguration = new JobRunrRuntimeConfiguration();
+        jobRunrRuntimeConfiguration.database = new JobRunrRuntimeConfiguration.DatabaseConfiguration();
+        jobRunrRuntimeConfiguration.jobs = new JobRunrRuntimeConfiguration.JobsConfiguration();
+        jobRunrRuntimeConfiguration.jobs.defaultNumberOfRetries = Optional.empty();
+        jobRunrRuntimeConfiguration.jobs.retryBackOffTimeSeed = Optional.empty();
+        jobRunrRuntimeConfiguration.jobScheduler = new JobRunrRuntimeConfiguration.JobSchedulerConfiguration();
+        jobRunrRuntimeConfiguration.jobScheduler.jobDetailsGenerator = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer = new JobRunrRuntimeConfiguration.BackgroundJobServerConfiguration();
+        jobRunrRuntimeConfiguration.backgroundJobServer.name = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.pollIntervalInSeconds = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.workerCount = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.scheduledJobsRequestSize = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.orphanedJobsRequestSize = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.succeededsJobRequestSize = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.deleteSucceededJobsAfter = Optional.empty();
+        jobRunrRuntimeConfiguration.backgroundJobServer.permanentlyDeleteDeletedJobsAfter = Optional.empty();
+        jobRunrRuntimeConfiguration.dashboard = new JobRunrRuntimeConfiguration.DashboardConfiguration();
+        jobRunrRuntimeConfiguration.dashboard.port = Optional.empty();
+        jobRunrRuntimeConfiguration.dashboard.username = Optional.empty();
+        jobRunrRuntimeConfiguration.dashboard.password = Optional.empty();
+        jobRunrRuntimeConfiguration.miscellaneous = new JobRunrRuntimeConfiguration.MiscellaneousConfiguration();
+        jobRunrRuntimeConfiguration.miscellaneous.allowAnonymousDataUsage = true;
 
         jobRunrProducer = new JobRunrProducer();
         setInternalState(jobRunrProducer, "jobRunrBuildTimeConfiguration", jobRunrBuildTimeConfiguration);
@@ -84,109 +76,102 @@ class JobRunrProducerTest {
 
     @Test
     void jobSchedulerIsNotSetupWhenConfigured() {
-        when(jobSchedulerBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = false;
 
         assertThat(jobRunrProducer.jobScheduler(storageProvider)).isNull();
     }
 
     @Test
     void jobSchedulerIsSetupWhenConfigured() {
-        when(jobSchedulerBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = true;
 
         assertThat(jobRunrProducer.jobScheduler(storageProvider)).isNotNull();
     }
 
     @Test
     void jobRequestSchedulerIsNotSetupWhenConfigured() {
-        when(jobSchedulerBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = false;
 
         assertThat(jobRunrProducer.jobRequestScheduler(storageProvider)).isNull();
     }
 
     @Test
     void jobRequestSchedulerIsSetupWhenConfigured() {
-        when(jobSchedulerBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.jobScheduler.enabled = true;
 
         assertThat(jobRunrProducer.jobRequestScheduler(storageProvider)).isNotNull();
     }
 
     @Test
     void backgroundJobServerConfigurationIsNotSetupWhenNotConfigured() {
-        when(backgroundJobServerBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.backgroundJobServer.enabled = false;
 
-        Assertions.assertThat(jobRunrProducer.backgroundJobServerConfiguration()).isNull();
+        assertThat(jobRunrProducer.backgroundJobServerConfiguration()).isNull();
     }
 
     @Test
     void backgroundJobServerConfigurationIsSetupWhenConfigured() {
-        when(backgroundJobServerBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.backgroundJobServer.enabled = true;
 
-        Assertions.assertThat(jobRunrProducer.backgroundJobServerConfiguration()).isNotNull();
+        assertThat(jobRunrProducer.backgroundJobServerConfiguration()).isNotNull();
     }
 
     @Test
     void backgroundJobServerConfigurationMapsCorrectConfigurationWhenConfigured() {
-        when(backgroundJobServerBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.backgroundJobServer.enabled = true;
 
-        when(backgroundJobServerRunTimeConfiguration.name()).thenReturn(Optional.of("test"));
-        when(backgroundJobServerRunTimeConfiguration.pollIntervalInSeconds()).thenReturn(Optional.of(5));
-        when(backgroundJobServerRunTimeConfiguration.workerCount()).thenReturn(Optional.of(4));
-        when(backgroundJobServerRunTimeConfiguration.scheduledJobsRequestSize()).thenReturn(Optional.of(1));
-        when(backgroundJobServerRunTimeConfiguration.orphanedJobsRequestSize()).thenReturn(Optional.of(2));
-        when(backgroundJobServerRunTimeConfiguration.succeededJobRequestSize()).thenReturn(Optional.of(3));
-        when(backgroundJobServerRunTimeConfiguration.deleteSucceededJobsAfter()).thenReturn(Optional.of(Duration.of(1, HOURS)));
-        when(backgroundJobServerRunTimeConfiguration.permanentlyDeleteDeletedJobsAfter()).thenReturn(Optional.of(Duration.of(1, DAYS)));
+        jobRunrRuntimeConfiguration.backgroundJobServer.name = Optional.of("test");
+        jobRunrRuntimeConfiguration.backgroundJobServer.pollIntervalInSeconds = Optional.of(5);
+        jobRunrRuntimeConfiguration.backgroundJobServer.workerCount = Optional.of(4);
+        jobRunrRuntimeConfiguration.backgroundJobServer.deleteSucceededJobsAfter = Optional.of(Duration.of(1, HOURS));
+        jobRunrRuntimeConfiguration.backgroundJobServer.permanentlyDeleteDeletedJobsAfter = Optional.of(Duration.of(1, DAYS));
 
         final BackgroundJobServerConfiguration backgroundJobServerConfiguration = jobRunrProducer.backgroundJobServerConfiguration();
-        assertThat(backgroundJobServerConfiguration)
-                .isNotNull()
-                .hasName("test")
-                .hasPollIntervalInSeconds(5)
-                .hasScheduledJobRequestSize(1)
-                .hasOrphanedJobRequestSize(2)
-                .hasSucceededJobRequestSize(3);
+        assertThat(backgroundJobServerConfiguration).isNotNull();
+        assertThat((String) getInternalState(backgroundJobServerConfiguration, "name")).isEqualTo("test");
+        assertThat((int) getInternalState(backgroundJobServerConfiguration, "pollIntervalInSeconds")).isEqualTo(5);
         assertThat((Duration) getInternalState(backgroundJobServerConfiguration, "deleteSucceededJobsAfter")).isEqualTo(Duration.of(1, HOURS));
         assertThat((Duration) getInternalState(backgroundJobServerConfiguration, "permanentlyDeleteDeletedJobsAfter")).isEqualTo(Duration.of(1, DAYS));
     }
 
     @Test
     void backgroundJobServerIsNotSetupWhenNotConfigured() {
-        when(backgroundJobServerBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.backgroundJobServer.enabled = false;
 
-        Assertions.assertThat(jobRunrProducer.backgroundJobServer(storageProvider, jsonMapper, jobActivator, usingStandardBackgroundJobServerConfiguration())).isNull();
+        assertThat(jobRunrProducer.backgroundJobServer(storageProvider, jsonMapper, jobActivator, usingStandardBackgroundJobServerConfiguration())).isNull();
     }
 
     @Test
     void backgroundJobServerIsSetupWhenConfigured() {
-        when(backgroundJobServerBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.backgroundJobServer.enabled = true;
 
-        Assertions.assertThat(jobRunrProducer.backgroundJobServer(storageProvider, jsonMapper, jobActivator, usingStandardBackgroundJobServerConfiguration())).isNotNull();
+        assertThat(jobRunrProducer.backgroundJobServer(storageProvider, jsonMapper, jobActivator, usingStandardBackgroundJobServerConfiguration())).isNotNull();
     }
 
     @Test
     void dashboardWebServerConfigurationIsNotSetupWhenNotConfigured() {
-        when(dashboardBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.dashboard.enabled = false;
 
         assertThat(jobRunrProducer.dashboardWebServerConfiguration()).isNull();
     }
 
     @Test
     void dashboardWebServerConfigurationIsSetupWhenConfigured() {
-        when(dashboardBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.dashboard.enabled = true;
 
         assertThat(jobRunrProducer.dashboardWebServerConfiguration()).isNotNull();
     }
 
     @Test
     void dashboardWebServerIsNotSetupWhenNotConfigured() {
-        when(dashboardBuildTimeConfiguration.enabled()).thenReturn(false);
+        jobRunrBuildTimeConfiguration.dashboard.enabled = false;
 
         assertThat(jobRunrProducer.dashboardWebServer(storageProvider, jsonMapper, usingStandardDashboardConfiguration())).isNull();
     }
 
     @Test
     void dashboardWebServerIsSetupWhenConfigured() {
-        when(dashboardBuildTimeConfiguration.enabled()).thenReturn(true);
+        jobRunrBuildTimeConfiguration.dashboard.enabled = true;
 
         assertThat(jobRunrProducer.dashboardWebServer(storageProvider, jsonMapper, usingStandardDashboardConfiguration())).isNotNull();
     }

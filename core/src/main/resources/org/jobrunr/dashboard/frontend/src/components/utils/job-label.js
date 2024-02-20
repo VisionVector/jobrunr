@@ -1,4 +1,5 @@
-import Chip from "@mui/material/Chip";
+import React from 'react';
+import Chip from "@material-ui/core/Chip";
 
 const JobLabel = (props) => {
     let backgroundColor = getRandomColor(props?.text);
