@@ -1,27 +1,21 @@
 package org.jobrunr.storage.sql.sqlserver;
 
-import com.zaxxer.hikari.HikariDataSource;
-import org.junit.jupiter.api.AfterAll;
+import com.microsoft.sqlserver.jdbc.SQLServerDataSource;
 
 import javax.sql.DataSource;
 
-import static org.jobrunr.storage.sql.SqlTestUtils.toHikariDataSource;
-
 class SQLServerStorageProviderTest extends AbstractSQLServerStorageProviderTest {
 
-    private static HikariDataSource dataSource;
+    private static SQLServerDataSource dataSource;
 
     @Override
     protected DataSource getDataSource() {
         if (dataSource == null) {
-            dataSource = toHikariDataSource(sqlContainer);
+            dataSource = new SQLServerDataSource();
+            dataSource.setURL(sqlContainer.getJdbcUrl());
+            dataSource.setUser(sqlContainer.getUsername());
+            dataSource.setPassword(sqlContainer.getPassword());
         }
         return dataSource;
-    }
-
-    @AfterAll
-    public static void destroyDatasource() {
-        dataSource.close();
-        dataSource = null;
     }
 }

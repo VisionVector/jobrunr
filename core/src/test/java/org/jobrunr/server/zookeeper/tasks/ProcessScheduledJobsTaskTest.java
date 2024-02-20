@@ -1,11 +1,10 @@
 package org.jobrunr.server.zookeeper.tasks;
 
 import org.jobrunr.jobs.Job;
-import org.jobrunr.storage.navigation.AmountRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static java.util.Collections.singletonList;
+import static java.util.Arrays.asList;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobTestBuilder.aScheduledJob;
 import static org.jobrunr.jobs.JobTestBuilder.emptyJobList;
@@ -26,7 +25,7 @@ class ProcessScheduledJobsTaskTest extends AbstractZooKeeperTaskTest {
     void testTask() {
         final Job scheduledJob = aScheduledJob().build();
 
-        when(storageProvider.getScheduledJobs(any(), any(AmountRequest.class))).thenReturn(singletonList(scheduledJob), emptyJobList());
+        when(storageProvider.getScheduledJobs(any(), any())).thenReturn(asList(scheduledJob), emptyJobList());
 
         runTask(task);
 

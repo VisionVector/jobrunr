@@ -6,7 +6,7 @@ name: default
 trigger:
   branch:
     - master
-    - v7
+    - v6
   event:
     - push
     - pull_request

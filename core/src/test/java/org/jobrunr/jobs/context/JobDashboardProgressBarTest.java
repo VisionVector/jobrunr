@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
 
@@ -20,34 +19,23 @@ class JobDashboardProgressBarTest {
     }
 
     @Test
-    void canSetProgress() {
-        jobDashboardProgressBar.setProgress(3);
+    void canIncreaseByOne() {
+        jobDashboardProgressBar.increaseByOne();
 
-        assertThat(jobDashboardProgressBar.getSucceededAmount()).isEqualTo(3);
+        assertThat(jobDashboardProgressBar.getProgress()).isEqualTo(10);
+    }
+
+    @Test
+    void canSetValue() {
+        jobDashboardProgressBar.setValue(3);
+
         assertThat(jobDashboardProgressBar.getProgress()).isEqualTo(30);
     }
 
     @Test
-    void canConstructProgressBarWithSize0() {
+    void canNotConstructProgressBarWithSize0() {
         final Job job = aJobInProgress().build();
-
-        JobDashboardProgressBar jobDashboardProgressBar = new JobDashboardProgressBar(job, 0L);
-        assertThat(jobDashboardProgressBar.getTotalAmount()).isEqualTo(0L);
-        assertThat(jobDashboardProgressBar.getSucceededAmount()).isEqualTo(0L);
-        assertThat(jobDashboardProgressBar.getProgress()).isEqualTo(100);
+        assertThatThrownBy(() -> new JobDashboardProgressBar(job, 0L)).isInstanceOf(IllegalArgumentException.class);
     }
 
-    @Test
-    void canNotConstructProgressBarWithNegativeSize() {
-        final Job job = aJobInProgress().build();
-        assertThatThrownBy(() -> new JobDashboardProgressBar(job, -10L)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void doesNotThrowExceptionIfNoJobProgressBarIsPresent() {
-        final Job job = aJobInProgress().build();
-        assertThatCode(() -> JobDashboardProgressBar.get(job)).doesNotThrowAnyException();
-
-        assertThat(JobDashboardProgressBar.get(job)).isNull();
-    }
 }

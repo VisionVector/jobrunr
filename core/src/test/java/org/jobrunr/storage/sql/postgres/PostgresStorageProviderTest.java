@@ -1,27 +1,21 @@
 package org.jobrunr.storage.sql.postgres;
 
-import com.zaxxer.hikari.HikariDataSource;
-import org.junit.jupiter.api.AfterAll;
+import org.postgresql.ds.PGSimpleDataSource;
 
 import javax.sql.DataSource;
 
-import static org.jobrunr.storage.sql.SqlTestUtils.toHikariDataSource;
-
 class PostgresStorageProviderTest extends AbstractPostgresStorageProviderTest {
 
-    private static HikariDataSource dataSource;
+    private static PGSimpleDataSource dataSource;
 
     @Override
     protected DataSource getDataSource() {
         if (dataSource == null) {
-            dataSource = toHikariDataSource(sqlContainer);
+            dataSource = new PGSimpleDataSource();
+            dataSource.setURL(sqlContainer.getJdbcUrl());
+            dataSource.setUser(sqlContainer.getUsername());
+            dataSource.setPassword(sqlContainer.getPassword());
         }
         return dataSource;
-    }
-
-    @AfterAll
-    public static void destroyDatasource() {
-        dataSource.close();
-        dataSource = null;
     }
 }

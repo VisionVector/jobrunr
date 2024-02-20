@@ -116,8 +116,10 @@ public class ReflectionUtils {
 
     public static <T> T newInstanceAndSetFieldValues(Class<T> clazz, Map<String, String> fieldValues) {
         T t = newInstance(clazz);
-        fieldValues.forEach((key, value) -> findField(clazz, key)
-                .ifPresent(f -> setFieldUsingAutoboxing(f, t, value)));
+        Field[] declaredFields = clazz.getDeclaredFields();
+        for (Field field : declaredFields) {
+            setFieldUsingAutoboxing(field, t, fieldValues.get(field.getName()));
+        }
         return t;
     }
 

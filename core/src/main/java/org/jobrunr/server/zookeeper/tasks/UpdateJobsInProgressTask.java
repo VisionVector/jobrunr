@@ -15,15 +15,14 @@ public class UpdateJobsInProgressTask extends ZooKeeperTask {
     @Override
     protected void runTask() {
         LOGGER.debug("Updating currently processed jobs... ");
-        convertAndProcessJobs(new ArrayList<>(jobZooKeeper.getJobsInProgress()), this::updateCurrentlyProcessingJob);
+        processJobList(new ArrayList<>(jobZooKeeper.getJobsInProgress()), this::updateCurrentlyProcessingJob, false);
     }
 
-    private Job updateCurrentlyProcessingJob(Job job) {
+    private void updateCurrentlyProcessingJob(Job job) {
         try {
-            return job.updateProcessing();
+            job.updateProcessing();
         } catch (ClassCastException e) {
             // why: because of thread context switching there is a tiny chance that the job already succeeded or failed.
-            return null;
         }
     }
 }

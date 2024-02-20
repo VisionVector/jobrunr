@@ -46,7 +46,7 @@ public class JobRunrRecurringJobScheduler {
             if (id == null) {
                 LOGGER.warn("You are trying to disable a recurring job using placeholders but did not define an id.");
             } else {
-                jobScheduler.deleteRecurringJob(id);
+                jobScheduler.delete(id);
             }
         } else {
             JobDetails jobDetails = getJobDetails(method);

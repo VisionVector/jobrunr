@@ -12,7 +12,6 @@ import org.jobrunr.server.runner.BackgroundJobRunner;
 import org.jobrunr.server.runner.BackgroundStaticFieldJobWithoutIocRunner;
 import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.jobrunr.storage.StorageProvider;
-import org.jobrunr.stubs.Mocks;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,15 +31,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobTestBuilder.aFailedJobWithRetries;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class BackgroundJobPerformerTest {
 
-    private BackgroundJobServer backgroundJobServer = Mocks.ofBackgroundJobServer();
+    @Mock
+    private BackgroundJobServer backgroundJobServer;
     @Mock
     private StorageProvider storageProvider;
     @Mock
@@ -52,45 +50,10 @@ class BackgroundJobPerformerTest {
     void setUpMocks() {
         logAllStateChangesFilter = new LogAllStateChangesFilter();
 
+        lenient().when(backgroundJobServer.getConfiguration()).thenReturn(usingStandardBackgroundJobServerConfiguration());
         when(backgroundJobServer.getStorageProvider()).thenReturn(storageProvider);
         when(backgroundJobServer.getJobZooKeeper()).thenReturn(jobZooKeeper);
         when(backgroundJobServer.getJobFilters()).thenReturn(new JobDefaultFilters(logAllStateChangesFilter));
-    }
-
-    @Test
-    void onStartIfJobIsProcessingByStorageProviderItStaysInProcessingAndThenSucceeded() throws Exception {
-        Job job = anEnqueuedJob()
-                .withProcessingState(backgroundJobServer.getConfiguration().getId())
-                .build();
-
-        mockBackgroundJobRunner(job, jobFromStorage -> {});
-
-        BackgroundJobPerformer backgroundJobPerformer = new BackgroundJobPerformer(backgroundJobServer, job);
-        final ListAppender<ILoggingEvent> logger = LoggerAssert.initFor(backgroundJobPerformer);
-        backgroundJobPerformer.run();
-
-        assertThat(logAllStateChangesFilter.getStateChanges(job)).containsExactly("PROCESSING->SUCCEEDED");
-        assertThat(logAllStateChangesFilter.onProcessingIsCalled(job)).isTrue();
-        assertThat(logAllStateChangesFilter.onProcessingSucceededIsCalled(job)).isTrue();
-        assertThat(logger)
-                .hasNoErrorLogMessages();
-    }
-
-    @Test
-    void onStartIfJobIsNotProcessingByStorageProviderItGoesToProcessingAndThenSucceeded() throws Exception {
-        Job job = anEnqueuedJob().build();
-
-        mockBackgroundJobRunner(job, jobFromStorage -> {});
-
-        BackgroundJobPerformer backgroundJobPerformer = new BackgroundJobPerformer(backgroundJobServer, job);
-        final ListAppender<ILoggingEvent> logger = LoggerAssert.initFor(backgroundJobPerformer);
-        backgroundJobPerformer.run();
-
-        assertThat(logAllStateChangesFilter.getStateChanges(job)).containsExactly("ENQUEUED->PROCESSING", "PROCESSING->SUCCEEDED");
-        assertThat(logAllStateChangesFilter.onProcessingIsCalled(job)).isTrue();
-        assertThat(logAllStateChangesFilter.onProcessingSucceededIsCalled(job)).isTrue();
-        assertThat(logger)
-                .hasNoErrorLogMessages();
     }
 
     @Test
@@ -347,4 +310,5 @@ class BackgroundJobPerformerTest {
         }).when(backgroundJobRunnerMock).run(Mockito.any());
         when(backgroundJobServer.getBackgroundJobRunner(job)).thenReturn(backgroundJobRunnerMock);
     }
+
 }

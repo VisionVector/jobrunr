@@ -1,7 +1,7 @@
 package org.jobrunr.jobs.states;
 
 import org.jobrunr.server.BackgroundJobServer;
-import org.jobrunr.server.BackgroundJobServerConfigurationReader;
+import org.jobrunr.server.BackgroundJobServerConfiguration;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -21,7 +21,7 @@ public class ProcessingState extends AbstractJobState {
         this(backgroundJobServer.getConfiguration());
     }
 
-    public ProcessingState(BackgroundJobServerConfigurationReader backgroundJobServerConfiguration) {
+    public ProcessingState(BackgroundJobServerConfiguration backgroundJobServerConfiguration) {
         this(backgroundJobServerConfiguration.getId(), backgroundJobServerConfiguration.getName());
     }
 
