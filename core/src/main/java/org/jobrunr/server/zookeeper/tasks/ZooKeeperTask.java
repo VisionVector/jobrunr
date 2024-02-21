@@ -4,7 +4,7 @@ import org.jobrunr.SevereJobRunrException;
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.filters.JobFilterUtils;
 import org.jobrunr.server.BackgroundJobServer;
-import org.jobrunr.server.BackgroundJobServerConfigurationReader;
+import org.jobrunr.server.BackgroundJobServerConfiguration;
 import org.jobrunr.server.JobZooKeeper;
 import org.jobrunr.server.concurrent.ConcurrentJobModificationResolver;
 import org.jobrunr.server.concurrent.UnresolvableConcurrentJobModificationException;
@@ -15,13 +15,10 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
-import static org.jobrunr.utils.streams.StreamUtils.consumerToFunction;
 
 public abstract class ZooKeeperTask {
 
@@ -55,54 +52,44 @@ public abstract class ZooKeeperTask {
 
     protected abstract void runTask();
 
-    protected final void processManyJobs(Function<List<Job>, List<Job>> jobListSupplier, Consumer<Job> jobConsumer, Consumer<Integer> amountOfProcessedJobsConsumer) {
-        convertAndProcessManyJobs(jobListSupplier, consumerToFunction(jobConsumer), amountOfProcessedJobsConsumer);
-    }
-
-    protected final <T> void convertAndProcessManyJobs(Function<List<T>, List<T>> itemSupplier, Function<T, Job> toJobFunction, Consumer<Integer> amountOfProcessedJobsConsumer) {
+    protected void processJobList(Supplier<List<Job>> jobListSupplier, Consumer<Job> jobConsumer, Consumer<Integer> amountOfProcessedJobsConsumer) {
         int amountOfProcessedJobs = 0;
-        List<T> items = getItemsToProcess(itemSupplier, null);
-        while (!items.isEmpty()) {
-            convertAndProcessJobs(items, toJobFunction);
-            amountOfProcessedJobs += items.size();
-            items = getItemsToProcess(itemSupplier, items);
+        List<Job> jobs = getJobsToProcess(jobListSupplier);
+        while (!jobs.isEmpty()) {
+            processJobList(jobs, jobConsumer);
+            amountOfProcessedJobs += jobs.size();
+            jobs = getJobsToProcess(jobListSupplier);
         }
         amountOfProcessedJobsConsumer.accept(amountOfProcessedJobs);
     }
 
-    protected final <T> void convertAndProcessManyJobs(List<T> items, Function<T, List<Job>> toJobsFunction, Consumer<Integer> amountOfProcessedJobsConsumer) {
-        List<Job> jobs = items.stream().map(toJobsFunction).flatMap(List::stream).filter(Objects::nonNull).collect(toList());
-        saveAndRunJobFilters(jobs);
-        amountOfProcessedJobsConsumer.accept(jobs.size());
+    protected void processJobList(List<Job> jobs, Consumer<Job> jobConsumer) {
+        processJobList(jobs, jobConsumer, true);
     }
 
-    protected final <T> void convertAndProcessJobs(List<T> items, Function<T, Job> toJobFunction) {
-        List<Job> jobs = items.stream().map(toJobFunction).filter(Objects::nonNull).collect(toList());
-        saveAndRunJobFilters(jobs);
-    }
-
-    protected void saveAndRunJobFilters(List<Job> jobs) {
-        if (jobs.isEmpty()) return;
-
-        try {
-            jobFilterUtils.runOnStateElectionFilter(jobs);
-            storageProvider.save(jobs);
-            jobFilterUtils.runOnStateAppliedFilters(jobs);
-        } catch (ConcurrentJobModificationException concurrentJobModificationException) {
+    protected void processJobList(List<Job> jobs, Consumer<Job> jobConsumer, boolean executeJobServerFilters) {
+        if (!jobs.isEmpty()) {
             try {
-                concurrentJobModificationResolver.resolve(concurrentJobModificationException);
-            } catch (UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException) {
-                throw new SevereJobRunrException("Could not resolve ConcurrentJobModificationException", unresolvableConcurrentJobModificationException);
+                jobs.forEach(jobConsumer);
+                jobFilterUtils.runOnStateElectionFilter(jobs, executeJobServerFilters);
+                storageProvider.save(jobs);
+                jobFilterUtils.runOnStateAppliedFilters(jobs, executeJobServerFilters);
+            } catch (ConcurrentJobModificationException concurrentJobModificationException) {
+                try {
+                    concurrentJobModificationResolver.resolve(concurrentJobModificationException);
+                } catch (UnresolvableConcurrentJobModificationException unresolvableConcurrentJobModificationException) {
+                    throw new SevereJobRunrException("Could not resolve ConcurrentJobModificationException", unresolvableConcurrentJobModificationException);
+                }
             }
         }
     }
 
-    protected <T> List<T> getItemsToProcess(Function<List<T>, List<T>> jobListSupplier, List<T> previousItemsToProcess) {
+    private List<Job> getJobsToProcess(Supplier<List<Job>> jobListSupplier) {
         if (pollIntervalInSecondsTimeBoxIsAboutToPass()) return emptyList();
-        return jobListSupplier.apply(previousItemsToProcess);
+        return jobListSupplier.get();
     }
 
-    protected BackgroundJobServerConfigurationReader configuration() {
+    protected BackgroundJobServerConfiguration configuration() {
         return backgroundJobServer.getConfiguration();
     }
 
@@ -116,7 +103,7 @@ public abstract class ZooKeeperTask {
                 .toConcurrentJobModificationResolver(storageProvider, jobZooKeeper);
     }
 
-    BackgroundJobServerConfigurationReader backgroundJobServerConfiguration() {
+    BackgroundJobServerConfiguration backgroundJobServerConfiguration() {
         return runInfo.getBackgroundJobServerConfiguration();
     }
 

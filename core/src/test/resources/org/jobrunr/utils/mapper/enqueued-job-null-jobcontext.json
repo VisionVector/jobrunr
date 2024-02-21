@@ -1,6 +1,7 @@
 {
   "id": "${json-unit.ignore}",
   "jobName": "an enqueued job",
+  "amountOfRetries": null,
   "labels": [],
   "jobSignature": "org.jobrunr.stubs.TestService.doWork(java.lang.Integer,org.jobrunr.jobs.context.JobContext)",
   "version": 0,
@@ -10,6 +11,7 @@
   "jobDetails": {
     "cacheable": true,
     "className": "org.jobrunr.stubs.TestService",
+    "staticFieldName": null,
     "methodName": "doWork",
     "jobParameters": [
       {
@@ -21,7 +23,10 @@
         "actualClassName": "org.jobrunr.jobs.context.JobContext",
         "className": "org.jobrunr.jobs.context.JobContext",
         "object": {
-          "@class": "${json-unit.ignore-element}"
+          "@class": "${json-unit.ignore-element}",
+          "job": null,
+          "jobDashboardLogger": null,
+          "jobDashboardProgressBar": null
         }
       }
     ]
@@ -32,5 +37,6 @@
       "state": "ENQUEUED",
       "@class": "org.jobrunr.jobs.states.EnqueuedState"
     }
-  ]
+  ],
+  "recurringJobId":null
 }

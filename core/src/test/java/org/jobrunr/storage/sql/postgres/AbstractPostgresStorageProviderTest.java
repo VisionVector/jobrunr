@@ -15,7 +15,7 @@ import static java.time.Instant.now;
 @ExtendWith(ForAllSubclassesExtension.class)
 public abstract class AbstractPostgresStorageProviderTest extends SqlStorageProviderTest {
 
-    protected static PostgreSQLContainer sqlContainer = new PostgreSQLContainer<>("postgres:12");
+    protected static PostgreSQLContainer sqlContainer = new PostgreSQLContainer<>();
 
     @BeforeAllSubclasses
     public static void startSqlContainer() {

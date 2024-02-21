@@ -74,7 +74,7 @@ class JobRunrRecurringJobSchedulerTest {
 
         jobRunrRecurringJobScheduler.schedule(executableMethod);
 
-        verify(jobScheduler).deleteRecurringJob("my-recurring-job");
+        verify(jobScheduler).delete("my-recurring-job");
     }
 
     @Test
@@ -111,7 +111,7 @@ class JobRunrRecurringJobSchedulerTest {
 
         jobRunrRecurringJobScheduler.schedule(executableMethod);
 
-        verify(jobScheduler).deleteRecurringJob("my-recurring-job");
+        verify(jobScheduler).delete("my-recurring-job");
     }
 
     @Test

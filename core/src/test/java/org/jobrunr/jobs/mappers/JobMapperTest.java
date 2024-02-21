@@ -2,19 +2,20 @@ package org.jobrunr.jobs.mappers;
 
 import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.Job;
+import org.jobrunr.jobs.JobParameter;
 import org.jobrunr.jobs.JobParameterNotDeserializableException;
 import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.context.JobContext;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.server.runner.RunnerJobContext;
-import org.jobrunr.stubs.Mocks;
 import org.jobrunr.stubs.TestService;
 import org.jobrunr.utils.mapper.JobParameterJsonMapperException;
 import org.jobrunr.utils.mapper.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
@@ -24,18 +25,19 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.jobrunr.JobRunrAssertions.assertThat;
-import static org.jobrunr.JobRunrAssertions.assertThatJson;
-import static org.jobrunr.JobRunrAssertions.contentOfResource;
+import static org.jobrunr.JobRunrAssertions.*;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobDetails;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobParameterThatDoesNotExistJobDetails;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
 import static org.jobrunr.jobs.RecurringJobTestBuilder.aDefaultRecurringJob;
+import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 abstract class JobMapperTest {
 
-    private BackgroundJobServer backgroundJobServer = Mocks.ofBackgroundJobServer();
+    @Mock
+    private BackgroundJobServer backgroundJobServer;
 
     private TestService testService;
 
@@ -45,6 +47,8 @@ abstract class JobMapperTest {
     void setUp() {
         jobMapper = new JobMapper(getJsonMapper());
         testService = new TestService();
+
+        lenient().when(backgroundJobServer.getConfiguration()).thenReturn(usingStandardBackgroundJobServerConfiguration());
     }
 
     protected abstract JsonMapper getJsonMapper();
@@ -67,7 +71,7 @@ abstract class JobMapperTest {
         final RunnerJobContext jobContext = new RunnerJobContext(job);
         jobContext.logger().info("test 1");
         jobContext.logger().warn("test 2");
-        jobContext.progressBar(10).setProgress(4);
+        jobContext.progressBar(10).setValue(4);
 
         String jobAsString = jobMapper.serializeJob(job);
         assertThatJson(jobAsString).isEqualTo(contentOfResource("/org/jobrunr/jobs/mappers/job-in-progress-with-logs-and-progressbar.json"));
@@ -113,7 +117,7 @@ abstract class JobMapperTest {
                         .withClassName(TestService.class)
                         .withMethodName("doWork")
                         .withJobParameter(5)
-                        .withJobParameter(JobContext.Null)
+                        .withJobParameter(JobParameter.JobContext)
                 )
                 .build();
 

@@ -1,29 +1,21 @@
 package org.jobrunr.storage.sql.common;
 
 import org.jobrunr.storage.JobRunrMetadata;
-import org.jobrunr.storage.navigation.AmountRequest;
-import org.jobrunr.storage.sql.common.db.Dialect;
 import org.jobrunr.storage.sql.common.db.Sql;
 import org.jobrunr.storage.sql.common.db.SqlResultSet;
-import org.jobrunr.storage.sql.common.mapper.SqlAmountRequestMapper;
+import org.jobrunr.storage.sql.common.db.dialect.Dialect;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
-import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toList;
-import static org.jobrunr.storage.Paging.AmountBasedList.ascOnUpdatedAt;
 import static org.jobrunr.storage.StorageProviderUtils.Metadata.*;
-import static org.jobrunr.utils.CollectionUtils.asSet;
 
 public class MetadataTable extends Sql<JobRunrMetadata> {
 
-    private final SqlAmountRequestMapper amountRequestMapper;
-
     public MetadataTable(Connection connection, Dialect dialect, String tablePrefix) {
-        this.amountRequestMapper = new SqlAmountRequestMapper(dialect, asSet(FIELD_NAME, FIELD_CREATED_AT, FIELD_UPDATED_AT));
         this
                 .using(connection, dialect, tablePrefix, "jobrunr_metadata")
                 .with(FIELD_ID, JobRunrMetadata::getId)
@@ -39,11 +31,6 @@ public class MetadataTable extends Sql<JobRunrMetadata> {
         return this;
     }
 
-    public MetadataTable withName(String name) {
-        with(FIELD_NAME, name);
-        return this;
-    }
-
     public JobRunrMetadata save(JobRunrMetadata metadata) throws SQLException {
         withId(metadata.getId());
 
@@ -56,7 +43,7 @@ public class MetadataTable extends Sql<JobRunrMetadata> {
     }
 
     public JobRunrMetadata get(String name, String owner) {
-        return withName(name)
+        return with(FIELD_NAME, name)
                 .with(FIELD_OWNER, owner)
                 .select("* from jobrunr_metadata where name = :name and owner = :owner")
                 .map(this::toJobRunrMetadata)
@@ -65,8 +52,9 @@ public class MetadataTable extends Sql<JobRunrMetadata> {
     }
 
     public List<JobRunrMetadata> getAll(String name) {
-        return withName(name)
-                .select("* from jobrunr_metadata where name = :name", ascOnUpdatedAt(1000))
+        return with(FIELD_NAME, name)
+                .withOrderLimitAndOffset("updatedAt ASC", 1000, 0)
+                .select("* from jobrunr_metadata where name = :name")
                 .map(this::toJobRunrMetadata)
                 .collect(toList());
     }
@@ -91,9 +79,5 @@ public class MetadataTable extends Sql<JobRunrMetadata> {
                 resultSet.asInstant(FIELD_CREATED_AT),
                 resultSet.asInstant(FIELD_UPDATED_AT)
         );
-    }
-
-    private Stream<SqlResultSet> select(String statement, AmountRequest amountRequest) {
-        return super.select(statement, amountRequestMapper.mapToSqlQuery(amountRequest, this));
     }
 }

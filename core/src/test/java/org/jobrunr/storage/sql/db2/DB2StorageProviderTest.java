@@ -1,27 +1,24 @@
 package org.jobrunr.storage.sql.db2;
 
-import com.zaxxer.hikari.HikariDataSource;
-import org.junit.jupiter.api.AfterAll;
+import com.ibm.db2.jcc.DB2SimpleDataSource;
 
 import javax.sql.DataSource;
 
-import static org.jobrunr.storage.sql.SqlTestUtils.toHikariDataSource;
-
 class DB2StorageProviderTest extends AbstractDB2StorageProviderTest {
 
-    private static HikariDataSource dataSource;
+    private static DB2SimpleDataSource dataSource;
 
     @Override
     protected DataSource getDataSource() {
         if (dataSource == null) {
-            dataSource = toHikariDataSource(sqlContainer);
+            dataSource = new DB2SimpleDataSource();
+            dataSource.setServerName(sqlContainer.getHost());
+            dataSource.setUser(sqlContainer.getUsername());
+            dataSource.setPassword(sqlContainer.getPassword());
+            dataSource.setDatabaseName(sqlContainer.getDatabaseName());
+            dataSource.setPortNumber(sqlContainer.getFirstMappedPort());
+            dataSource.setDriverType(4);
         }
         return dataSource;
-    }
-
-    @AfterAll
-    public static void destroyDatasource() {
-        dataSource.close();
-        dataSource = null;
     }
 }

@@ -2,6 +2,7 @@ package org.jobrunr.server;
 
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
 
@@ -31,10 +32,16 @@ class BackgroundJobServerConfigurationTest {
     }
 
     @Test
-    void isServerTimeoutMultiplicandIsSmallerThan4AnExceptionIsThrown() {
-        assertThatThrownBy(() -> backgroundJobServerConfiguration.andServerTimeoutPollIntervalMultiplicand(3))
+    void ifDefaultPollIntervalInSecondsSmallerThan5ThenExceptionIsThrown() {
+        assertThatThrownBy(() -> backgroundJobServerConfiguration.andPollIntervalInSeconds(4))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The smallest possible ServerTimeoutPollIntervalMultiplicand is 4 (4 is also the default)");
+                .hasMessage("The pollIntervalInSeconds can not be smaller than 5 - otherwise it will cause to much load on your SQL/noSQL datastore.");
+    }
+
+    @Test
+    void ifDefaultPollIntervalInSeconds5OrHigherThenNoExceptionIsThrown() {
+        assertThatCode(() -> backgroundJobServerConfiguration.andPollIntervalInSeconds(5)).doesNotThrowAnyException();
+        assertThatCode(() -> backgroundJobServerConfiguration.andPollIntervalInSeconds(15)).doesNotThrowAnyException();
     }
 
 }
