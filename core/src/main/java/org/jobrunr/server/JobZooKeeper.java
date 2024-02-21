@@ -5,7 +5,14 @@ import org.jobrunr.jobs.Job;
 import org.jobrunr.server.zookeeper.ThreadIdleTaskInfo;
 import org.jobrunr.server.zookeeper.ZooKeeperRunTaskInfo;
 import org.jobrunr.server.zookeeper.ZooKeeperStatistics;
-import org.jobrunr.server.zookeeper.tasks.*;
+import org.jobrunr.server.zookeeper.tasks.DeleteDeletedJobsPermanentlyTask;
+import org.jobrunr.server.zookeeper.tasks.DeleteSucceededJobsTask;
+import org.jobrunr.server.zookeeper.tasks.OnboardNewWorkTask;
+import org.jobrunr.server.zookeeper.tasks.ProcessOrphanedJobsTask;
+import org.jobrunr.server.zookeeper.tasks.ProcessRecurringJobsTask;
+import org.jobrunr.server.zookeeper.tasks.ProcessScheduledJobsTask;
+import org.jobrunr.server.zookeeper.tasks.UpdateJobsInProgressTask;
+import org.jobrunr.server.zookeeper.tasks.ZooKeeperTask;
 import org.jobrunr.storage.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,7 +92,7 @@ public class JobZooKeeper implements Runnable {
         onboardNewWorkTask.run(runInfo);
     }
 
-    BackgroundJobServerConfiguration backgroundJobServerConfiguration() {
+    BackgroundJobServerConfigurationReader backgroundJobServerConfiguration() {
         return backgroundJobServer.getConfiguration();
     }
 

@@ -5,6 +5,7 @@ import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.storage.ConcurrentJobModificationException;
 import org.jobrunr.storage.JobNotFoundException;
+import org.jobrunr.stubs.Mocks;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,13 @@ import static org.jobrunr.jobs.JobTestBuilder.aCopyOf;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
 import static org.jobrunr.jobs.states.StateName.DELETED;
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.anyList;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class UpdateJobsInProgressTaskTest extends AbstractZooKeeperTaskTest {
 
@@ -55,7 +62,7 @@ class UpdateJobsInProgressTaskTest extends AbstractZooKeeperTaskTest {
 
         // THEN
         assertThat(logger).hasNoWarnLogMessages();
-        verify(storageProvider).save(singletonList(job));
+        verify(storageProvider, never()).save(anyList());
     }
 
     @Test
@@ -115,7 +122,8 @@ class UpdateJobsInProgressTaskTest extends AbstractZooKeeperTaskTest {
 
     Thread startProcessingJobAndReturnThread(Job job) {
         final Thread threadMock = mock(Thread.class);
-        when(backgroundJobServer.getConfiguration()).thenReturn(usingStandardBackgroundJobServerConfiguration()
+
+        backgroundJobServer = Mocks.ofBackgroundJobServer(usingStandardBackgroundJobServerConfiguration()
                 .andId(UUID.randomUUID())
                 .andName("my-host-name"));
 

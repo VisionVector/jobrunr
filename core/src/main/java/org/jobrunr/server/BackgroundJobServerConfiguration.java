@@ -1,6 +1,9 @@
 package org.jobrunr.server;
 
-import org.jobrunr.server.configuration.*;
+import org.jobrunr.server.configuration.BackgroundJobServerWorkerPolicy;
+import org.jobrunr.server.configuration.ConcurrentJobModificationPolicy;
+import org.jobrunr.server.configuration.DefaultBackgroundJobServerWorkerPolicy;
+import org.jobrunr.server.configuration.DefaultConcurrentJobModificationPolicy;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -15,21 +18,23 @@ import static org.jobrunr.utils.StringUtils.isNullOrEmpty;
  */
 public class BackgroundJobServerConfiguration {
 
-    public static final int DEFAULT_POLL_INTERVAL_IN_SECONDS = 15;
+    public static final Duration DEFAULT_POLL_INTERVAL = Duration.ofSeconds(15);
+    public static final int DEFAULT_SERVER_TIMEOUT_POLL_INTERVAL_MULTIPLICAND = 4;
     public static final int DEFAULT_PAGE_REQUEST_SIZE = 1000;
     public static final Duration DEFAULT_DELETE_SUCCEEDED_JOBS_DURATION = Duration.ofHours(36);
     public static final Duration DEFAULT_PERMANENTLY_DELETE_JOBS_DURATION = Duration.ofHours(72);
 
-    private int scheduledJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
-    private int orphanedJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
-    private int succeededJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
-    private int pollIntervalInSeconds = DEFAULT_POLL_INTERVAL_IN_SECONDS;
-    private UUID id = UUID.randomUUID();
-    private String name = getHostName();
-    private Duration deleteSucceededJobsAfter = DEFAULT_DELETE_SUCCEEDED_JOBS_DURATION;
-    private Duration permanentlyDeleteDeletedJobsAfter = DEFAULT_PERMANENTLY_DELETE_JOBS_DURATION;
-    private BackgroundJobServerWorkerPolicy backgroundJobServerWorkerPolicy = new DefaultBackgroundJobServerWorkerPolicy();
-    private ConcurrentJobModificationPolicy concurrentJobModificationPolicy = new DefaultConcurrentJobModificationPolicy();
+    int scheduledJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
+    int orphanedJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
+    int succeededJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
+    Duration pollInterval = DEFAULT_POLL_INTERVAL;
+    int serverTimeoutPollIntervalMultiplicand = DEFAULT_SERVER_TIMEOUT_POLL_INTERVAL_MULTIPLICAND;
+    UUID id = UUID.randomUUID();
+    String name = getHostName();
+    Duration deleteSucceededJobsAfter = DEFAULT_DELETE_SUCCEEDED_JOBS_DURATION;
+    Duration permanentlyDeleteDeletedJobsAfter = DEFAULT_PERMANENTLY_DELETE_JOBS_DURATION;
+    BackgroundJobServerWorkerPolicy backgroundJobServerWorkerPolicy = new DefaultBackgroundJobServerWorkerPolicy();
+    ConcurrentJobModificationPolicy concurrentJobModificationPolicy = new DefaultConcurrentJobModificationPolicy();
 
     private BackgroundJobServerConfiguration() {
 
@@ -76,9 +81,31 @@ public class BackgroundJobServerConfiguration {
      * @return the same configuration instance which provides a fluent api
      */
     public BackgroundJobServerConfiguration andPollIntervalInSeconds(int pollIntervalInSeconds) {
-        if (pollIntervalInSeconds < 5)
-            throw new IllegalArgumentException("The pollIntervalInSeconds can not be smaller than 5 - otherwise it will cause to much load on your SQL/noSQL datastore.");
-        this.pollIntervalInSeconds = pollIntervalInSeconds;
+        return this.andPollInterval(Duration.ofSeconds(pollIntervalInSeconds));
+    }
+
+    /**
+     * Allows to set the pollInterval duration for the BackgroundJobServer
+     *
+     * @param pollInterval the pollInterval duration
+     * @return the same configuration instance which provides a fluent api
+     */
+    public BackgroundJobServerConfiguration andPollInterval(Duration pollInterval) {
+        this.pollInterval = pollInterval;
+        return this;
+    }
+
+    /**
+     * Allows to set the pollInterval multiplicand after which a BackgroundJobServer will be seen as timed out (e.g. because it crashed, was stopped, ...).
+     * <p>
+     * You can increase this value if you have long stop the world GC cycles or are running on shared hosting and experiencing CPU starvation.
+     *
+     * @param multiplicand the pollInterval multiplicand
+     * @return the same configuration instance which provides a fluent api
+     */
+    public BackgroundJobServerConfiguration andServerTimeoutPollIntervalMultiplicand(int multiplicand) {
+        if (multiplicand < 4) throw new IllegalArgumentException("The smallest possible ServerTimeoutPollIntervalMultiplicand is 4 (4 is also the default)");
+        this.serverTimeoutPollIntervalMultiplicand = multiplicand;
         return this;
     }
 
@@ -89,7 +116,7 @@ public class BackgroundJobServerConfiguration {
      * @return the same configuration instance which provides a fluent api
      */
     public BackgroundJobServerConfiguration andWorkerCount(int workerCount) {
-        this.backgroundJobServerWorkerPolicy = new FixedSizeBackgroundJobServerWorkerPolicy(workerCount);
+        this.backgroundJobServerWorkerPolicy = new DefaultBackgroundJobServerWorkerPolicy(workerCount);
         return this;
     }
 
@@ -174,45 +201,7 @@ public class BackgroundJobServerConfiguration {
         return this;
     }
 
-    public UUID getId() {
-        return id;
-    }
 
-    public String getName() {
-        return name;
-    }
-
-    public int getScheduledJobsRequestSize() {
-        return scheduledJobsRequestSize;
-    }
-
-    public int getOrphanedJobsRequestSize() {
-        return orphanedJobsRequestSize;
-    }
-
-    public int getSucceededJobsRequestSize() {
-        return succeededJobsRequestSize;
-    }
-
-    public int getPollIntervalInSeconds() {
-        return pollIntervalInSeconds;
-    }
-
-    public Duration getDeleteSucceededJobsAfter() {
-        return deleteSucceededJobsAfter;
-    }
-
-    public Duration getPermanentlyDeleteDeletedJobsAfter() {
-        return permanentlyDeleteDeletedJobsAfter;
-    }
-
-    public BackgroundJobServerWorkerPolicy getBackgroundJobServerWorkerPolicy() {
-        return backgroundJobServerWorkerPolicy;
-    }
-
-    public ConcurrentJobModificationPolicy getConcurrentJobModificationPolicy() {
-        return concurrentJobModificationPolicy;
-    }
 
     private static String getHostName() {
         try {

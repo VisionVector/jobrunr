@@ -12,7 +12,10 @@ import static java.util.Collections.singletonList;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
 import static org.jobrunr.jobs.JobTestBuilder.emptyJobList;
-import static org.jobrunr.jobs.states.StateName.*;
+import static org.jobrunr.jobs.states.StateName.ENQUEUED;
+import static org.jobrunr.jobs.states.StateName.FAILED;
+import static org.jobrunr.jobs.states.StateName.PROCESSING;
+import static org.jobrunr.jobs.states.StateName.SCHEDULED;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -33,7 +36,7 @@ class ProcessOrphanedJobsTaskTest extends AbstractZooKeeperTaskTest {
     @Test
     void testTaskAndStateChangeFilters() {
         final Job orphanedJob = aJobInProgress().build();
-        when(storageProvider.getJobs(eq(PROCESSING), any(Instant.class), any()))
+        when(storageProvider.getJobList(eq(PROCESSING), any(Instant.class), any()))
                 .thenReturn(
                         singletonList(orphanedJob),
                         emptyJobList()
@@ -44,5 +47,7 @@ class ProcessOrphanedJobsTaskTest extends AbstractZooKeeperTaskTest {
         verify(storageProvider).save(jobsToSaveArgumentCaptor.capture());
         assertThat(jobsToSaveArgumentCaptor.getValue().get(0)).hasStates(ENQUEUED, PROCESSING, FAILED, SCHEDULED);
         assertThat(logAllStateChangesFilter.getStateChanges(orphanedJob)).containsExactly("PROCESSING->FAILED", "FAILED->SCHEDULED");
+        assertThat(logAllStateChangesFilter.onProcessingFailedIsCalled(orphanedJob)).isTrue();
     }
+
 }
