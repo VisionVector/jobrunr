@@ -44,7 +44,7 @@ public class TaskStatistics {
             --exceptionCounter;
         }
         Duration actualRunDuration = Duration.between(runStartTime, runEndTime);
-        if (actualRunDuration.compareTo(pollInterval) < 0) {
+        if (actualRunDuration.getSeconds() < pollInterval.getSeconds()) {
             LOGGER.debug("JobZooKeeper run took {}", actualRunDuration);
             runTookToLongCounter = 0;
         } else {

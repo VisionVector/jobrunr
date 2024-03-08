@@ -1,6 +1,7 @@
 package org.jobrunr.server;
 
 import org.jobrunr.jobs.Job;
+import org.jobrunr.server.tasks.OneOffTaskRunInfo;
 import org.jobrunr.server.tasks.steward.OnboardNewWorkTask;
 import org.jobrunr.server.tasks.steward.UpdateJobsInProgressTask;
 
@@ -59,6 +60,6 @@ public class JobSteward extends JobHandler implements Runnable {
 
     public void notifyThreadIdle() {
         this.occupiedWorkers.decrementAndGet();
-        onboardNewWorkTask.runTaskThreadSafe();
+        onboardNewWorkTask.run(new OneOffTaskRunInfo(backgroundJobServerConfiguration()));
     }
 }
