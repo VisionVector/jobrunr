@@ -99,8 +99,10 @@ const AdminUI = function () {
     const problemsContext = useMemo(() => {
             const p = [...problems];
             if (latestVersion && localStorage.getItem(LATEST_DISMISSED_VERSION_STORAGE_KEY) !== latestVersion) {
-                const newVersionProblem = getNewVersionProblem(jobRunrInfo.version, latestVersion);
-                if (newVersionProblem) p.push({...newVersionProblem, reset: resetLatestVersion});
+                p.push({
+                    ...getNewVersionProblem(jobRunrInfo.version, latestVersion),
+                    reset: resetLatestVersion
+                });
             }
             if (apiNotification) p.push(getApiNotificationProblem(apiNotification));
 
