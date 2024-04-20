@@ -17,7 +17,6 @@ import org.jobrunr.jobs.annotations.Recurring;
 import org.jobrunr.jobs.context.JobDashboardLogger;
 import org.jobrunr.jobs.details.CachingJobDetailsGenerator;
 import org.jobrunr.jobs.details.JobDetailsAsmGenerator;
-import org.jobrunr.jobs.exceptions.JobParameterNotDeserializableException;
 import org.jobrunr.jobs.filters.ElectStateFilter;
 import org.jobrunr.jobs.states.AbstractJobState;
 import org.jobrunr.jobs.states.DeletedState;
@@ -58,10 +57,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class GraalVMUtils {
 
-    public static boolean isRunningInGraalVMNativeMode() {
-        return System.getProperty("org.graalvm.nativeimage.imagecode") != null;
-    }
-
     public static List<Class> JOBRUNR_CLASSES = Arrays.asList(
             // primitives
             boolean.class, byte.class, char.class, double.class, float.class, int.class, long.class, short.class,
@@ -72,7 +67,7 @@ public class GraalVMUtils {
             // JobRunr States
             AbstractJobState.class, DeletedState.class, EnqueuedState.class, FailedState.class, JobState.class, ProcessingState.class, ScheduledState.class, StateName.class, SucceededState.class,
             // JobRunr Job
-            AbstractJob.class, Job.class, JobDetails.class, JobDetailsAsmGenerator.class, JobParameter.class, RecurringJob.class, JobParameterNotDeserializableException.class,
+            AbstractJob.class, Job.class, JobDetails.class, JobDetailsAsmGenerator.class, JobParameter.class, RecurringJob.class,
             // JobRunr annotation
             org.jobrunr.jobs.annotations.Job.class, Recurring.class,
             // JobRunr Dashboard
