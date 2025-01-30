@@ -3,9 +3,8 @@ package org.jobrunr.jobs;
 import org.assertj.core.api.AbstractAssert;
 import org.assertj.core.api.Assertions;
 import org.jobrunr.JobRunrAssertions;
-import org.jobrunr.jobs.RecurringJob.CreatedBy;
 
-import java.util.List;
+import java.util.Set;
 
 public class RecurringJobAssert extends AbstractAssert<RecurringJobAssert, RecurringJob> {
 
@@ -45,7 +44,7 @@ public class RecurringJobAssert extends AbstractAssert<RecurringJobAssert, Recur
         return this;
     }
 
-    public RecurringJobAssert hasLabels(List<String> labels) {
+    public RecurringJobAssert hasLabels(Set<String> labels) {
         Assertions.assertThat(actual.getLabels()).isEqualTo(labels);
         return this;
     }
@@ -57,11 +56,6 @@ public class RecurringJobAssert extends AbstractAssert<RecurringJobAssert, Recur
 
     public RecurringJobAssert hasZoneId(String zoneId) {
         Assertions.assertThat(actual.getZoneId()).isEqualTo(zoneId);
-        return this;
-    }
-
-    public RecurringJobAssert hasCreatedBy(CreatedBy createdBy) {
-        Assertions.assertThat(actual.getCreatedBy()).isEqualTo(createdBy);
         return this;
     }
 

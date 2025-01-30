@@ -25,8 +25,7 @@
       "scheduleExpression": "0 0 * * *",
       "zoneId": "${json-unit.ignore}",
       "nextRun": "${json-unit.ignore}",
-      "createdAt": "${json-unit.ignore}",
-      "createdBy": "API"
+      "createdAt": "${json-unit.ignore}"
     },
     {
       "@class": "${json-unit.ignore-element}",
@@ -50,8 +49,7 @@
       "scheduleExpression": "0 0 * * *",
       "zoneId": "${json-unit.ignore}",
       "nextRun": "${json-unit.ignore}",
-      "createdAt": "${json-unit.ignore}",
-      "createdBy": "API"
+      "createdAt": "${json-unit.ignore}"
     }
   ],
   "limit": 20,
