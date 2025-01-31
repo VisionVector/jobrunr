@@ -15,7 +15,7 @@ import java.lang.reflect.Method;
 public class AsyncJobPostProcessor implements BeanPostProcessor, BeanFactoryAware {
 
     private final AsyncJobMethodValidator asyncJobMethodValidator;
-    private AsyncJobInterceptor asyncJobInterceptor;
+    private JobInterceptor jobInterceptor;
 
     public AsyncJobPostProcessor() {
         this.asyncJobMethodValidator = new AsyncJobMethodValidator();
@@ -30,21 +30,20 @@ public class AsyncJobPostProcessor implements BeanPostProcessor, BeanFactoryAwar
         return bean;
     }
 
-    @Override
-    public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
-        this.asyncJobInterceptor = new AsyncJobInterceptor(beanFactory);
-    }
-
     public Object applyJobEnhancement(Object bean) {
-        if (asyncJobInterceptor == null) {
-            throw new IllegalStateException("Bean Factory was not set and AsyncJobInterceptor could not be created");
+        if (jobInterceptor == null) {
+            throw new IllegalStateException("Bean Factory was not set and JobInterceptor could not be created");
         }
         ProxyFactory proxyFactory = new ProxyFactory(bean);
         proxyFactory.setProxyTargetClass(true);
-        proxyFactory.addAdvice(asyncJobInterceptor);
+        proxyFactory.addAdvice(jobInterceptor);
         return proxyFactory.getProxy();
     }
 
+    @Override
+    public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
+        this.jobInterceptor = new JobInterceptor(beanFactory);
+    }
 
     private static class AsyncJobMethodValidator implements ReflectionUtils.MethodCallback {
 
