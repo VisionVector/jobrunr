@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static java.time.Instant.now;
@@ -163,12 +163,12 @@ class JobBuilderTest {
     @Test
     void testWithLabels() {
         Job job = aJob()
-                .withLabels(List.of("TestLabel", "Email"))
+                .withLabels(Set.of("TestLabel", "Email"))
                 .withDetails(() -> testService.doWorkWithUUID(UUID.randomUUID()))
                 .build(jobDetailsGenerator);
 
         assertThat(job)
-                .hasLabels(List.of("TestLabel", "Email"))
+                .hasLabels(Set.of("TestLabel", "Email"))
                 .hasState(StateName.ENQUEUED);
     }
 

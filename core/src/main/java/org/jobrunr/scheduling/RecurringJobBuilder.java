@@ -13,11 +13,10 @@ import org.jobrunr.scheduling.interval.Interval;
 
 import java.time.Duration;
 import java.time.ZoneId;
-import java.util.List;
+import java.util.Set;
 
 import static java.time.ZoneId.systemDefault;
-import static java.util.Arrays.asList;
-import static org.jobrunr.jobs.RecurringJob.CreatedBy.API;
+import static org.jobrunr.utils.CollectionUtils.asSet;
 import static org.jobrunr.utils.JobUtils.assertJobExists;
 
 /**
@@ -43,7 +42,7 @@ public class RecurringJobBuilder {
     private String jobId;
     private String jobName;
     private Integer retries;
-    private List<String> labels;
+    private Set<String> labels;
     private JobRunrJob jobRunrJob;
     private JobRequest jobRequest;
     private Schedule schedule;
@@ -103,17 +102,17 @@ public class RecurringJobBuilder {
      * @return the same builder instance which provides a fluent api
      */
     public RecurringJobBuilder withLabels(String... labels) {
-        return withLabels(asList(labels));
+        return withLabels(asSet(labels));
     }
 
     /**
      * Allows to provide a set of labels to be shown in the dashboard.
      * A maximum of 3 labels can be provided per job. Each label has a max length of 45 characters.
      *
-     * @param labels the list of labels to be added to the recurringJob
+     * @param labels the set of labels to be added to the recurringJob
      * @return the same builder instance which provides a fluent api
      */
-    public RecurringJobBuilder withLabels(List<String> labels) {
+    public RecurringJobBuilder withLabels(Set<String> labels) {
         this.labels = labels;
         return this;
     }
@@ -235,7 +234,7 @@ public class RecurringJobBuilder {
         if (zoneId == null) {
             zoneId = systemDefault();
         }
-        RecurringJob recurringJob = new RecurringJob(jobId, jobDetails, schedule, zoneId, API);
+        RecurringJob recurringJob = new RecurringJob(jobId, jobDetails, schedule, zoneId);
         setJobName(recurringJob);
         setAmountOfRetries(recurringJob);
         setLabels(recurringJob);
