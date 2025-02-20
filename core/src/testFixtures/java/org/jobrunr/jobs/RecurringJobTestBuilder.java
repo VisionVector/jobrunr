@@ -1,6 +1,5 @@
 package org.jobrunr.jobs;
 
-import org.jobrunr.jobs.RecurringJob.CreatedBy;
 import org.jobrunr.jobs.details.JobDetailsAsmGenerator;
 import org.jobrunr.jobs.lambdas.IocJobLambda;
 import org.jobrunr.jobs.lambdas.JobLambda;
@@ -12,10 +11,10 @@ import org.jobrunr.scheduling.interval.Interval;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.List;
+import java.util.Set;
 
-import static java.util.Arrays.asList;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.defaultJobDetails;
+import static org.jobrunr.utils.CollectionUtils.asSet;
 
 public class RecurringJobTestBuilder {
 
@@ -25,8 +24,7 @@ public class RecurringJobTestBuilder {
     private JobDetails jobDetails;
     private Schedule schedule;
     private ZoneId zoneId;
-    private List<String> labels;
-    private CreatedBy createdBy = CreatedBy.API;
+    private Set<String> labels;
     private Instant createdAt = Instant.now();
 
     private RecurringJobTestBuilder() {
@@ -107,17 +105,12 @@ public class RecurringJobTestBuilder {
     }
 
     public RecurringJobTestBuilder withLabels(String... labels) {
-        this.labels = asList(labels);
-        return this;
-    }
-
-    public RecurringJobTestBuilder withCreatedBy(CreatedBy createdBy) {
-        this.createdBy = createdBy;
+        this.labels = asSet(labels);
         return this;
     }
 
     public RecurringJob build() {
-        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, schedule, zoneId, createdBy, createdAt);
+        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, schedule, zoneId, createdAt);
         if (amountOfRetries != null) {
             recurringJob.setAmountOfRetries(amountOfRetries);
         }
