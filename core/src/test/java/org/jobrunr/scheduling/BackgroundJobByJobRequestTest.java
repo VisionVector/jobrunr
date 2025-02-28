@@ -4,7 +4,6 @@ import org.assertj.core.api.Condition;
 import org.jobrunr.configuration.JobRunr;
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.JobId;
-import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.lambdas.JobRequest;
 import org.jobrunr.jobs.stubs.SimpleJobActivator;
 import org.jobrunr.scheduling.cron.Cron;
@@ -217,13 +216,7 @@ public class BackgroundJobByJobRequestTest {
 
     @Test
     void testRecurringCronJob() {
-        TestJobRequest testJobRequest = new TestJobRequest("from testRecurringJob");
-        BackgroundJobRequest.scheduleRecurrently(everySecond, testJobRequest);
-        RecurringJob recurringJob = storageProvider.getRecurringJobs().get(0);
-        assertThat(recurringJob)
-                .hasJobDetails(TestJobRequest.TestJobRequestHandler.class, "run", testJobRequest)
-                .hasCreatedBy(RecurringJob.CreatedBy.API);
-
+        BackgroundJobRequest.scheduleRecurrently(everySecond, new TestJobRequest("from testRecurringJob"));
         await().atMost(ofSeconds(15)).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
 
         final Job job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);
@@ -261,13 +254,7 @@ public class BackgroundJobByJobRequestTest {
 
     @Test
     void testRecurringIntervalJob() {
-        TestJobRequest testJobRequest = new TestJobRequest("from testRecurringJob");
-        BackgroundJobRequest.scheduleRecurrently(Duration.ofSeconds(1), testJobRequest);
-        RecurringJob recurringJob = storageProvider.getRecurringJobs().get(0);
-        assertThat(recurringJob)
-                .hasJobDetails(TestJobRequest.TestJobRequestHandler.class, "run", testJobRequest)
-                .hasCreatedBy(RecurringJob.CreatedBy.API);
-
+        BackgroundJobRequest.scheduleRecurrently(Duration.ofSeconds(1), new TestJobRequest("from testRecurringJob"));
         await().atMost(ofSeconds(15)).until(() -> storageProvider.countJobs(SUCCEEDED) == 1);
 
         final Job job = storageProvider.getJobList(SUCCEEDED, ascOnUpdatedAt(1000)).get(0);

@@ -12,11 +12,9 @@ sourceSets {
         resources {
             exclude '**/node_modules/'
             exclude '**/dependency-check-bin/'
-            exclude '**/cypress/'
             exclude '**/public/'
             exclude '**/src/'
             exclude '**/jsconfig.json'
-            exclude '**/cypress.config.js'
             exclude '**/package.json'
             exclude '**/package-lock.json'
         }
@@ -67,7 +65,7 @@ dependencies {
     testImplementation 'org.testcontainers:mariadb'
     testImplementation 'org.testcontainers:mssqlserver'
     testImplementation 'org.testcontainers:mysql'
-    testImplementation 'org.testcontainers:oracle-free'
+    testImplementation 'org.testcontainers:oracle-xe'
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:db2'
     testImplementation 'org.testcontainers:elasticsearch'
