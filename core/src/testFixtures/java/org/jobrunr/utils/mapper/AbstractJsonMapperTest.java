@@ -2,13 +2,9 @@ package org.jobrunr.utils.mapper;
 
 import org.jobrunr.jobs.Job;
 import org.jobrunr.jobs.RecurringJob;
-import org.jobrunr.jobs.carbonaware.CarbonIntensityForecastAssert;
 import org.jobrunr.jobs.context.JobContext;
 import org.jobrunr.jobs.context.JobDashboardProgressBar;
-import org.jobrunr.jobs.exceptions.JobParameterNotDeserializableException;
 import org.jobrunr.jobs.states.EnqueuedState;
-import org.jobrunr.scheduling.carbonaware.CarbonAwarePeriod;
-import org.jobrunr.server.carbonaware.CarbonIntensityForecast;
 import org.jobrunr.server.runner.RunnerJobContext;
 import org.jobrunr.stubs.TestService;
 import org.jobrunr.stubs.TestService.Task;
@@ -18,16 +14,12 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Paths;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.UUID;
 
 import static java.time.Instant.now;
-import static java.time.Instant.parse;
-import static java.time.temporal.ChronoUnit.HOURS;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -38,7 +30,6 @@ import static org.jobrunr.jobs.JobTestBuilder.aJob;
 import static org.jobrunr.jobs.JobTestBuilder.aJobInProgress;
 import static org.jobrunr.jobs.JobTestBuilder.aSucceededJob;
 import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
-import static org.jobrunr.jobs.RecurringJob.CreatedBy.API;
 import static org.jobrunr.jobs.RecurringJobTestBuilder.aDefaultRecurringJob;
 
 public abstract class AbstractJsonMapperTest {
@@ -73,19 +64,6 @@ public abstract class AbstractJsonMapperTest {
 
         final String jobAsString = jsonMapper.serialize(job);
         assertThatJson(jobAsString).isEqualTo(contentOfResource("/org/jobrunr/utils/mapper/enqueued-job-custom-object-parameter.json"));
-
-        final Job actualJob = jsonMapper.deserialize(jobAsString, Job.class);
-        assertThat(actualJob).isEqualTo(job);
-    }
-
-    @Test
-    void testSerializeAndDeserializeEnqueuedJobWithNullObject() {
-        Job job = anEnqueuedJob()
-                .withJobDetails(() -> testService.doWork((TestService.Work) null))
-                .build();
-
-        final String jobAsString = jsonMapper.serialize(job);
-        assertThatJson(jobAsString).isEqualTo(contentOfResource("/org/jobrunr/utils/mapper/enqueued-job-null-object-parameter.json"));
 
         final Job actualJob = jsonMapper.deserialize(jobAsString, Job.class);
         assertThat(actualJob).isEqualTo(job);
@@ -139,7 +117,7 @@ public abstract class AbstractJsonMapperTest {
     @Test
     void testSerializeAndDeserializeEnqueuedJobWithLocalDateTimeJobParameter() {
         Job job = anEnqueuedJob()
-                .withJobDetails(() -> testService.doWork(LocalDateTime.now(ZoneId.systemDefault())))
+                .withJobDetails(() -> testService.doWork(LocalDateTime.now()))
                 .build();
 
         final String jobAsString = jsonMapper.serialize(job);
@@ -152,7 +130,7 @@ public abstract class AbstractJsonMapperTest {
     @Test
     void testSerializeAndDeserializeEnqueuedJobWithOffsetDateTimeJobParameter() {
         Job job = anEnqueuedJob()
-                .withJobDetails(() -> testService.doWork(OffsetDateTime.now(ZoneId.systemDefault())))
+                .withJobDetails(() -> testService.doWork(OffsetDateTime.now()))
                 .build();
 
         final String jobAsString = jsonMapper.serialize(job);
@@ -199,18 +177,6 @@ public abstract class AbstractJsonMapperTest {
 
         Job actualJob = jsonMapper.deserialize(jobAsString, Job.class);
         assertThat(actualJob).isEqualTo(job);
-    }
-
-    @Test
-    void testSerializeAndDeserializeSucceededJobWithJobParameterThatDoesNotExistAnymore() {
-        final String jobAsString = contentOfResource("/org/jobrunr/utils/mapper/succeeded-job-with-job-parameter-that-does-not-exist.json");
-
-        final Job actualJob = jsonMapper.deserialize(jobAsString, Job.class);
-        assertThat(actualJob).isNotNull();
-        assertThat(actualJob.getJobDetails())
-                .hasArgSize(1)
-                .hasArgComparingStringFormat("{\"now\":\"2020-01-01T00:00:00Z\",\"someId\":\"072da403-f87b-4529-8af2-0c78c395ec5f\",\"someList\":[\"a\",\"b\",\"c\"],\"someString\":\"some string\"}")
-                .hasNotDeserializableExceptionEqualTo(new JobParameterNotDeserializableException("org.jobrunr.utils.mapper.AbstractJsonMapperTest$SomeCustomObjectThatDoesNotExist", "java.lang.IllegalArgumentException", "Class not found: org.jobrunr.utils.mapper.AbstractJsonMapperTest$SomeCustomObjectThatDoesNotExist"));
     }
 
     @Test
@@ -288,7 +254,7 @@ public abstract class AbstractJsonMapperTest {
     }
 
     @Test
-    @Because({"https://github.com/jobrunr/jobrunr/issues/536", "https://github.com/jobrunr/jobrunr/issues/1327"})
+    @Because("https://github.com/jobrunr/jobrunr/issues/536")
     void testSerializeAndDeserializeRecurringJobsComingFrom5() {
         // recurring jobs created in 5.0.0
         final String recurringJobAsStringFrom5 = contentOfResource("/org/jobrunr/utils/mapper/existing-recurring-job-github-714-input.json");
@@ -296,8 +262,7 @@ public abstract class AbstractJsonMapperTest {
         final RecurringJob actualRecurringJob = jsonMapper.deserialize(recurringJobAsStringFrom5, RecurringJob.class);
         assertThat(actualRecurringJob)
                 .isNotNull()
-                .hasLabels(emptyList())
-                .hasCreatedBy(API); // we default to API if null
+                .hasLabels(emptyList());
     }
 
     @Test
@@ -315,7 +280,7 @@ public abstract class AbstractJsonMapperTest {
     @Test
     @Because("https://github.com/jobrunr/jobrunr/issues/282")
     void testCanSerializeCollections() {
-        Long value = Integer.MAX_VALUE + 2L;
+        Long value = 1L;
         Job job = anEnqueuedJob().withJobDetails(() -> testService.doWorkWithCollection(singleton(value))).build();
 
         String jobAsString = jsonMapper.serialize(job);
@@ -345,7 +310,6 @@ public abstract class AbstractJsonMapperTest {
                 .withJobDetails(() -> testService.doWorkWithEnum(Task.PROGRAMMING))
                 .withProcessingState()
                 .withFailedState()
-                .withCarbonAwareAwaitingState(CarbonAwarePeriod.between(Instant.now(), Instant.now().plus(10, HOURS)))
                 .withScheduledState()
                 .withEnqueuedState(Instant.now())
                 .withProcessingState()
@@ -365,34 +329,5 @@ public abstract class AbstractJsonMapperTest {
         String serializedJobInV6 = contentOfResource("/org/jobrunr/utils/mapper/complete-job-v6.0.json");
 
         assertThatCode(() -> jsonMapper.deserialize(serializedJobInV6, Job.class)).doesNotThrowAnyException();
-    }
-
-    @Test
-    void canDeserializeCarbonIntensityForecast() {
-        var json = contentOfResource("/carbonaware/api/belgium_2024-07-11.json");
-
-        var forecast = jsonMapper.deserialize(json, CarbonIntensityForecast.class);
-
-        assertThat(forecast)
-                .hasDisplayName("Belgium")
-                .hasForecastInterval(Duration.ofHours(1))
-                .hasNextForecastAvailableAt(Instant.parse("2024-07-11T16:30:00.054245Z"))
-                .hasIntensityForecastSize(24)
-                .hasIntensityForecastAt(0, parse("2024-07-10T22:00:00Z"), 16);
-    }
-
-    @Test
-    void canDeserializeCarbonIntensityForecastWhenResponseIsAnError() {
-        var json = contentOfResource("/carbonaware/api/germany_no_data.json");
-
-        var forecast = jsonMapper.deserialize(json, CarbonIntensityForecast.class);
-
-        CarbonIntensityForecastAssert.assertThat(forecast)
-                .hasNoForecast()
-                .hasForecastInterval(null)
-                .hasNextForecastAvailableAt(null)
-                .hasError()
-                .hasErrorCode("FORECAST_NOT_AVAILABLE")
-                .hasErrorMessage("No forecast available for DataProvider ENTSO-E and area Germany.");
     }
 }

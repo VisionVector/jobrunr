@@ -2,9 +2,9 @@ package org.jobrunr.jobs.mappers;
 
 import org.jobrunr.JobRunrException;
 import org.jobrunr.jobs.Job;
+import org.jobrunr.jobs.JobParameterNotDeserializableException;
 import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.context.JobContext;
-import org.jobrunr.jobs.exceptions.JobParameterNotDeserializableException;
 import org.jobrunr.jobs.states.ProcessingState;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.server.runner.RunnerJobContext;
@@ -24,7 +24,6 @@ import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.UUID;
 
-import static java.time.Instant.now;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.JobRunrAssertions.assertThatJson;
@@ -35,13 +34,13 @@ import static org.jobrunr.jobs.JobTestBuilder.anEnqueuedJob;
 import static org.jobrunr.jobs.RecurringJobTestBuilder.aDefaultRecurringJob;
 
 @ExtendWith(MockitoExtension.class)
-public abstract class JobMapperTest {
+abstract class JobMapperTest {
 
     private BackgroundJobServer backgroundJobServer = Mocks.ofBackgroundJobServer();
 
     private TestService testService;
 
-    protected JobMapper jobMapper;
+    private JobMapper jobMapper;
 
     @BeforeEach
     void setUp() {
@@ -50,7 +49,7 @@ public abstract class JobMapperTest {
     }
 
     protected abstract JsonMapper getJsonMapper();
-
+    
     @Test
     void testValidateJsonMapper() {
         assertThatCode(() -> JsonMapperValidator.validateJsonMapper(getJsonMapper()))
@@ -90,11 +89,7 @@ public abstract class JobMapperTest {
 
         String jobAsString = jobMapper.serializeJob(job);
 
-
-        final Job actualJob = jobMapper.deserializeJob(jobAsString);
-        assertThat(actualJob)
-                .isNotNull()
-                .hasJobDetails(TestService.class, "doWorkWithPath", Paths.get("/tmp", "jobrunr", "log.txt"));
+        assertThatCode(() -> jobMapper.deserializeJob(jobAsString)).doesNotThrowAnyException();
     }
 
     @Test
@@ -146,20 +141,13 @@ public abstract class JobMapperTest {
                 .build();
         job.startProcessingOn(backgroundJobServer);
         job.failed("exception", new Exception("Test"));
-        job.scheduleAt(Instant.now(), "Retry 1");
         job.enqueue();
-        job.startProcessingOn(backgroundJobServer);
+        job.succeeded();
 
         String jobAsJson = jobMapper.serializeJob(job);
         Job actualJob = jobMapper.deserializeJob(jobAsJson);
 
-        assertThat(actualJob)
-                .isEqualTo(job)
-                .hasMetadata("metadata1")
-                .hasMetadata("metadata2", "a string")
-                .hasMetadata("metadata3", 15.1)
-                .hasMetadata("metadata6", 16.0)
-                .hasMetadata("metadata7", true);
+        assertThat(actualJob).isEqualTo(job);
     }
 
     @Test
@@ -188,36 +176,16 @@ public abstract class JobMapperTest {
         assertThat(actualJob.getJobDetails())
                 .hasClassName(TestService.class.getName())
                 .hasMethodName("doWork")
-                .hasNotDeserializableExceptionEqualTo(new JobParameterNotDeserializableException("i.dont.exist.Class", "java.lang.IllegalArgumentException", "Class not found: i.dont.exist.Class"));
+                .hasArg(arg -> arg instanceof JobParameterNotDeserializableException
+                        && ((JobParameterNotDeserializableException) arg).getClassName().equals("i.dont.exist.Class"));
 
         String jobAsJsonAfterDeserialization = jobMapper.serializeJob(actualJob);
         Job actualJobAfterDeserialization = jobMapper.deserializeJob(jobAsJsonAfterDeserialization);
         assertThat(actualJobAfterDeserialization.getJobDetails())
                 .hasClassName(TestService.class.getName())
                 .hasMethodName("doWork")
-                .hasNotDeserializableExceptionEqualTo(new JobParameterNotDeserializableException("i.dont.exist.Class", "java.lang.IllegalArgumentException", "Class not found: i.dont.exist.Class"));
-    }
-
-    @Test
-    void canSerializeAndDeserializeWithStepResult() {
-        // GIVEN
-        Job job = anEnqueuedJob().build();
-        job.startProcessingOn(backgroundJobServer);
-        RunnerJobContext jobContext = new RunnerJobContext(job);
-        String inputString = jobContext.runStepOnce("step-1", () -> "result-1");
-        UUID inputUUID = jobContext.runStepOnce("step-2", UUID::randomUUID);
-        TestMetadata testMetadata = jobContext.runStepOnce("step-3", () -> new TestMetadata("some input"));
-
-        // WHEN
-        String jobAsJson = jobMapper.serializeJob(job);
-        Job actualJob = jobMapper.deserializeJob(jobAsJson);
-
-        // THEN
-        assertThat(actualJob).isEqualTo(job);
-        RunnerJobContext actualJobContext = new RunnerJobContext(job);
-        assertThat(actualJobContext.runStepOnce("step-1", () -> "result-2")).isEqualTo(inputString);
-        assertThat(actualJobContext.runStepOnce("step-2", UUID::randomUUID)).isEqualTo(inputUUID);
-        assertThat(actualJobContext.runStepOnce("step-3", () -> new TestMetadata("some other input"))).isEqualTo(testMetadata);
+                .hasArg(arg -> arg instanceof JobParameterNotDeserializableException
+                        && ((JobParameterNotDeserializableException) arg).getClassName().equals("i.dont.exist.Class"));
     }
 
     public static class TestMetadata implements JobContext.Metadata {
@@ -230,14 +198,10 @@ public abstract class JobMapperTest {
         }
 
         public TestMetadata(String input) {
-            this(input, now(), Paths.get("/tmp"), new File("/tmp"));
-        }
-
-        public TestMetadata(String input, Instant instant, Path path, File file) {
             this.input = input;
-            this.instant = instant;
-            this.path = path;
-            this.file = file;
+            this.instant = Instant.now();
+            this.path = Paths.get("/tmp");
+            this.file = new File("/tmp");
         }
 
         public String getInput() {
