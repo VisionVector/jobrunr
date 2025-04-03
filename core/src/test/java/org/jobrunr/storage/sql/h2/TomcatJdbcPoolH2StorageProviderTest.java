@@ -12,7 +12,7 @@ public class TomcatJdbcPoolH2StorageProviderTest extends SqlStorageProviderTest 
     private static DataSource dataSource;
 
     @Override
-    public DataSource getDataSource() {
+    protected DataSource getDataSource() {
         return getDataSource(true);
     }
 

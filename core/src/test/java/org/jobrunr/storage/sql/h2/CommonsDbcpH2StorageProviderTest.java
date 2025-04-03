@@ -11,7 +11,7 @@ public class CommonsDbcpH2StorageProviderTest extends SqlStorageProviderTest {
     private static BasicDataSource dataSource;
 
     @Override
-    public BasicDataSource getDataSource() {
+    protected BasicDataSource getDataSource() {
         return getDataSource(true);
     }
 

@@ -13,7 +13,7 @@ class SqLiteStorageProviderTest extends SqlStorageProviderTest {
     private static SQLiteDataSource dataSource;
 
     @Override
-    public DataSource getDataSource() {
+    protected DataSource getDataSource() {
         if (dataSource == null) {
             deleteFile("/tmp/jobrunr-test.db");
 

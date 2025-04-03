@@ -13,7 +13,7 @@ public class HikariH2StorageProviderTest extends SqlStorageProviderTest {
     private static HikariDataSource dataSource;
 
     @Override
-    public HikariDataSource getDataSource() {
+    protected HikariDataSource getDataSource() {
         return getDataSource(true);
     }
 
