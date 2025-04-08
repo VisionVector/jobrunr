@@ -25,18 +25,9 @@ public class ScheduledState extends AbstractJobState {
     }
 
     public ScheduledState(Instant scheduledAt, String reason) {
-        this(scheduledAt, reason, null);
-    }
-
-    protected ScheduledState(Instant scheduledAt, String reason, String recurringJobId) {
-        this(Instant.now(), scheduledAt, reason, recurringJobId);
-    }
-
-    public ScheduledState(Instant createdAt, Instant scheduledAt, String reason, String recurringJobId) {
-        super(createdAt, StateName.SCHEDULED);
+        super(StateName.SCHEDULED);
         this.scheduledAt = scheduledAt;
         this.reason = reason;
-        this.recurringJobId = recurringJobId;
     }
 
     public Instant getScheduledAt() {
