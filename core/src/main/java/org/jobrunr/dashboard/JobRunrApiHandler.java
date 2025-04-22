@@ -109,11 +109,7 @@ public class JobRunrApiHandler extends RestHttpHandler {
 
     private HttpRequestHandler deleteRecurringJob() {
         return (request, response) -> {
-             String jobId = request.param(":id");
-            int deleted = storageProvider.deleteRecurringJob(jobId);
-            if(deleted == 0) {
-                throw new JobNotFoundException(jobId);
-            }
+            storageProvider.deleteRecurringJob(request.param(":id"));
             response.statusCode(204);
         };
     }
