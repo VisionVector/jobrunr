@@ -8,13 +8,13 @@ import org.jobrunr.JobRunrAssertions;
 import org.jobrunr.jobs.context.JobDashboardLogger;
 import org.jobrunr.jobs.context.JobDashboardProgressBar;
 import org.jobrunr.jobs.states.JobState;
+import org.jobrunr.jobs.states.ScheduledState;
 import org.jobrunr.jobs.states.StateName;
 
 import java.time.Instant;
 import java.time.temporal.Temporal;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -121,7 +121,7 @@ public class JobAssert extends AbstractAssert<JobAssert, Job> {
         return this;
     }
 
-    public JobAssert hasLabels(Set<String> labels) {
+    public JobAssert hasLabels(List<String> labels) {
         Assertions.assertThat(actual.getLabels()).isEqualTo(labels);
         return this;
     }
@@ -130,6 +130,12 @@ public class JobAssert extends AbstractAssert<JobAssert, Job> {
         Assertions.assertThat(actual.getRecurringJobId())
                 .isPresent()
                 .contains(recurringJobId);
+        return this;
+    }
+
+    public JobAssert hasScheduledAt(Instant scheduledAt) {
+        ScheduledState scheduledState = actual.getJobState();
+        Assertions.assertThat(scheduledState.getScheduledAt()).isEqualTo(scheduledAt);
         return this;
     }
 
