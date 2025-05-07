@@ -8,7 +8,6 @@ import org.jobrunr.jobs.RecurringJob;
 import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.jobs.states.ScheduledState;
 import org.jobrunr.scheduling.cron.Cron;
-import org.jobrunr.scheduling.cron.CronExpression;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.server.BackgroundJobServerConfigurationReader;
 import org.jobrunr.server.LogAllStateChangesFilter;
@@ -29,10 +28,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,8 +39,11 @@ import java.util.stream.IntStream;
 
 import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.HOURS;
+import static java.time.temporal.ChronoUnit.MILLIS;
+import static java.time.temporal.ChronoUnit.MINUTES;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
@@ -573,6 +575,59 @@ public abstract class StorageProviderTest {
     }
 
     @Test
+    void testGetRecurringJobsLatestScheduledRun() {
+        Instant now = now();
+        RecurringJob recurringJob1 = aDefaultRecurringJob().withId("r1").build();
+        RecurringJob recurringJob2 = aDefaultRecurringJob().withId("r2").build();
+
+        storageProvider.saveRecurringJob(recurringJob1);
+        storageProvider.saveRecurringJob(recurringJob2);
+
+        assertThat(storageProvider.getRecurringJobsLatestScheduledRun()).isEqualTo(emptyMap());
+
+        Job job = aJob().withJobDetails(TestService::doStaticWork)
+                .withState(new ScheduledState(now))
+                .build();
+        Job job1RJ1 = aJob().withJobDetails(TestService::doStaticWork)
+                .withRecurringJobId(recurringJob1.getId())
+                .withState(new ScheduledState(now))
+                .build();
+        Job job1RJ2 = aJob().withJobDetails(TestService::doStaticWork)
+                .withRecurringJobId(recurringJob2.getId())
+                .withState(new ScheduledState(now))
+                .build();
+
+        storageProvider.save(asList(job, job1RJ1, job1RJ2));
+
+        Map<String, Instant> latestScheduledRun1 = storageProvider.getRecurringJobsLatestScheduledRun();
+        assertThat(latestScheduledRun1).hasSize(2);
+        assertThat(latestScheduledRun1.get(recurringJob1.getId())).isCloseTo(now, within(500, MILLIS));
+        assertThat(latestScheduledRun1.get(recurringJob2.getId())).isCloseTo(now, within(500, MILLIS));
+
+        Job job2RJ1 = aJob().withJobDetails(TestService::doStaticWork)
+                .withRecurringJobId(recurringJob1.getId())
+                .withState(new ScheduledState(now.plus(10, MINUTES)))
+                .build();
+
+        storageProvider.save(job2RJ1);
+
+        Map<String, Instant> latestScheduledRun2 = storageProvider.getRecurringJobsLatestScheduledRun();
+        assertThat(latestScheduledRun2).hasSize(2);
+        assertThat(latestScheduledRun2.get(recurringJob1.getId())).isCloseTo(now.plus(10, MINUTES), within(500, MILLIS));
+        assertThat(latestScheduledRun2.get(recurringJob2.getId())).isCloseTo(now, within(500, MILLIS));
+
+        job1RJ1.enqueue();
+        job1RJ2.enqueue();
+
+        storageProvider.save(asList(job1RJ1, job1RJ2));
+
+        Map<String, Instant> latestScheduledRun3 = storageProvider.getRecurringJobsLatestScheduledRun();
+        assertThat(latestScheduledRun3).hasSize(2);
+        assertThat(latestScheduledRun3.get(recurringJob1.getId())).isCloseTo(now.plus(10, MINUTES), within(500, MILLIS));
+        assertThat(latestScheduledRun3.get(recurringJob2.getId())).isCloseTo(now, within(500, MILLIS));
+    }
+
+    @Test
     void testSaveListUpdateListAndGetListOfJobs() {
         final List<Job> jobs = asList(
                 aJob().withName("1").withEnqueuedState(now().minusSeconds(30)).build(),
@@ -753,7 +808,7 @@ public abstract class StorageProviderTest {
     void testCRUDRecurringJobLifeCycle() {
         assertThat(storageProvider.recurringJobsUpdated(0L)).isFalse();
 
-        RecurringJob recurringJobv1 = new RecurringJob("my-job", defaultJobDetails().build(), CronExpression.create(Cron.daily()), ZoneId.systemDefault());
+        RecurringJob recurringJobv1 = aDefaultRecurringJob().withId("my-job").withCronExpression(Cron.daily()).build();
         storageProvider.saveRecurringJob(recurringJobv1);
         assertThat(storageProvider.recurringJobsUpdated(0L)).isTrue();
         RecurringJobsResult recurringJobsResult1 = storageProvider.getRecurringJobs();
@@ -761,7 +816,7 @@ public abstract class StorageProviderTest {
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult1.getLastModifiedHash())).isFalse());
 
 
-        RecurringJob recurringJobv2 = new RecurringJob("my-job", defaultJobDetails().build(), CronExpression.create(Cron.hourly()), ZoneId.systemDefault());
+        RecurringJob recurringJobv2 = aDefaultRecurringJob().withId("my-job").withCronExpression(Cron.hourly()).build();
         storageProvider.saveRecurringJob(recurringJobv2);
 
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult1.getLastModifiedHash())).isTrue());
@@ -771,21 +826,23 @@ public abstract class StorageProviderTest {
 
         assertThat(storageProvider.getRecurringJobs().get(0).getScheduleExpression()).isEqualTo(Cron.hourly());
 
-        RecurringJob otherRecurringJob = new RecurringJob("my-other-job", defaultJobDetails().build(), CronExpression.create(Cron.hourly()), ZoneId.systemDefault());
+        RecurringJob otherRecurringJob = aDefaultRecurringJob().withId("my-other-job").withCronExpression(Cron.hourly()).build();
         storageProvider.saveRecurringJob(otherRecurringJob);
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult2.getLastModifiedHash())).isTrue());
         RecurringJobsResult recurringJobsResult3 = storageProvider.getRecurringJobs();
         assertThat(recurringJobsResult3).hasSize(2);
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult3.getLastModifiedHash())).isFalse());
 
-        storageProvider.deleteRecurringJob("my-job");
+        int deleted = storageProvider.deleteRecurringJob("my-job");
+        assertThat(deleted).isEqualTo(1);
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult3.getLastModifiedHash())).isTrue());
         RecurringJobsResult recurringJobsResult4 = storageProvider.getRecurringJobs();
         assertThat(recurringJobsResult4).hasSize(1);
         await().untilAsserted(() -> assertThat(storageProvider.recurringJobsUpdated(recurringJobsResult4.getLastModifiedHash())).isFalse());
 
         // DELETE NON EXISTENT RECURRING JOB
-        assertThatCode(() -> storageProvider.deleteRecurringJob("non-existing-recurring-job")).doesNotThrowAnyException();
+        int deletedForNonExistingJob = storageProvider.deleteRecurringJob("non-existing-recurring-job");
+        assertThat(deletedForNonExistingJob).isEqualTo(0);
     }
 
     @RepeatedIfExceptionsTest(repeats = 3)

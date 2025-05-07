@@ -3,8 +3,6 @@ package org.jobrunr;
 import ch.qos.logback.LoggerAssert;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import io.instrument.MeterAssert;
-import io.micrometer.core.instrument.Meter;
 import net.javacrumbs.jsonunit.assertj.JsonAssert;
 import net.javacrumbs.jsonunit.assertj.JsonAssertions;
 import org.assertj.core.api.Assertions;
@@ -29,9 +27,8 @@ import org.jobrunr.storage.StorageProvider;
 import org.jobrunr.storage.StorageProviderAssert;
 
 import javax.sql.DataSource;
+import java.io.InputStream;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.List;
 
 public class JobRunrAssertions extends Assertions {
@@ -80,10 +77,6 @@ public class JobRunrAssertions extends Assertions {
         return JsonAssertions.assertThatJson(json);
     }
 
-    public static MeterAssert assertThat(Meter meter) {
-        return MeterAssert.assertThat(meter);
-    }
-
     public static LoggerAssert assertThat(ListAppender<ILoggingEvent> listAppender) {
         return LoggerAssert.assertThat(listAppender);
     }
@@ -93,8 +86,10 @@ public class JobRunrAssertions extends Assertions {
     }
 
     public static String contentOfResource(String resourceName) {
-        try {
-            return Files.readString(Paths.get(JobRunrAssertions.class.getResource(resourceName).toURI()));
+        try (InputStream inputStream = JobRunrAssertions.class.getResourceAsStream(resourceName)) {
+			assert inputStream != null;
+
+			return new String(inputStream.readAllBytes());
         } catch (Exception e) {
             throw new AssertionError(e);
         }
