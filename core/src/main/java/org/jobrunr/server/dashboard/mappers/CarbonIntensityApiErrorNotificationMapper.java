@@ -1,6 +1,7 @@
 package org.jobrunr.server.dashboard.mappers;
 
 import org.jobrunr.server.dashboard.CarbonIntensityApiErrorNotification;
+import org.jobrunr.server.dashboard.CpuAllocationIrregularityNotification;
 import org.jobrunr.server.dashboard.DashboardNotification;
 import org.jobrunr.storage.JobRunrMetadata;
 
@@ -21,7 +22,6 @@ public class CarbonIntensityApiErrorNotificationMapper implements DashboardNotif
 
     @Override
     public JobRunrMetadata mapToMetadata(CarbonIntensityApiErrorNotification notification) {
-        return new JobRunrMetadata(CarbonIntensityApiErrorNotification.class.getSimpleName(), id,
-                "response code: " + notification.getApiResponseStatus().getCode() + "; message: " + notification.getApiResponseStatus().getMessage());
+        return new JobRunrMetadata(CarbonIntensityApiErrorNotification.class.getSimpleName(), id, "error");
     }
 }

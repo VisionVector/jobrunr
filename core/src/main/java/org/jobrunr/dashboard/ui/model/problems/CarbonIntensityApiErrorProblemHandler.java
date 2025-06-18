@@ -1,8 +1,11 @@
 package org.jobrunr.dashboard.ui.model.problems;
 
 import org.jobrunr.server.dashboard.CarbonIntensityApiErrorNotification;
+import org.jobrunr.server.dashboard.CpuAllocationIrregularityNotification;
 import org.jobrunr.storage.JobRunrMetadata;
+import org.jobrunr.storage.JobStats;
 import org.jobrunr.storage.StorageProvider;
+import org.jobrunr.storage.listeners.JobStatsChangeListener;
 import org.jobrunr.storage.listeners.MetadataChangeListener;
 
 import java.util.List;
@@ -23,7 +26,6 @@ public class CarbonIntensityApiErrorProblemHandler implements MetadataChangeList
     @Override
     public void dismiss() {
         problems.removeProblemsOfType(CarbonIntensityApiErrorProblem.PROBLEM_TYPE);
-        storageProvider.deleteMetadata(CarbonIntensityApiErrorNotification.class.getSimpleName());
     }
 
     @Override
@@ -34,11 +36,12 @@ public class CarbonIntensityApiErrorProblemHandler implements MetadataChangeList
     @Override
     public void onChange(List<JobRunrMetadata> metadataList) {
         if (this.metadata == null || this.metadata.size() != metadataList.size()) {
-            problems.removeProblemsOfType(CarbonIntensityApiErrorProblem.PROBLEM_TYPE);
-            if (!metadataList.isEmpty()) {
-                problems.addProblem(new CarbonIntensityApiErrorProblem(metadataList));
+            dismiss();
+            if (!metadataList.isEmpty() && !problems.containsProblemOfType(CarbonIntensityApiErrorProblem.PROBLEM_TYPE)) {
+                problems.addProblem(new CarbonIntensityApiErrorProblem());
             }
             this.metadata = metadataList;
         }
+
     }
 }

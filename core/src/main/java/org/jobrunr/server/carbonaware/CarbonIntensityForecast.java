@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static java.util.Objects.isNull;
-import static org.jobrunr.utils.CollectionUtils.findFirst;
 import static org.jobrunr.utils.CollectionUtils.findLast;
 import static org.jobrunr.utils.InstantUtils.isInstantInPeriod;
 
@@ -27,11 +26,7 @@ public class CarbonIntensityForecast {
     }
 
     public static CarbonIntensityForecast fromException(Exception ex) {
-        return new CarbonIntensityForecast(new ApiResponseStatus("500", "HTTP Internal Server Error"), null, null, null, null, null, null, null);
-    }
-
-    public static CarbonIntensityForecast fromException(CarbonIntensityApiClientException ex) {
-        return new CarbonIntensityForecast(new ApiResponseStatus(ex.getApiErrorCode() + "", "HTTP Response Code " + ex.getApiErrorCode()), null, null, null, null, null, null, null);
+        return new CarbonIntensityForecast(new ApiResponseStatus("500", ex.getMessage()), null, null, null, null, null, null, null);
     }
 
     public CarbonIntensityForecast(ApiResponseStatus apiResponse, String dataProvider, String dataIdentifier, String displayName, String timezone, Instant nextForecastAvailableAt, Duration forecastInterval, List<TimestampedCarbonIntensityForecast> intensityForecast) {
@@ -75,12 +70,6 @@ public class CarbonIntensityForecast {
 
     public boolean hasNoForecast() {
         return intensityForecast == null || intensityForecast.isEmpty();
-    }
-
-    public Instant getForecastStartPeriod() {
-        return findFirst(intensityForecast)
-                .map(TimestampedCarbonIntensityForecast::getPeriodStartAt)
-                .orElse(null);
     }
 
     public Instant getForecastEndPeriod() {

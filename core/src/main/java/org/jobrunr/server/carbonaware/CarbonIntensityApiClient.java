@@ -2,6 +2,7 @@ package org.jobrunr.server.carbonaware;
 
 import org.jobrunr.configuration.JobRunr;
 import org.jobrunr.utils.JarUtils;
+import org.jobrunr.utils.exceptions.Exceptions;
 import org.jobrunr.utils.mapper.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,8 +13,6 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.stream.Collectors;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class CarbonIntensityApiClient {
     private static final Logger LOGGER = LoggerFactory.getLogger(CarbonIntensityApiClient.class);
@@ -30,17 +29,14 @@ public class CarbonIntensityApiClient {
         try {
             String carbonIntensityForecastAsString = fetchLatestCarbonIntensityForecastAsStringWithRetries();
             return jsonMapper.deserialize(carbonIntensityForecastAsString, CarbonIntensityForecast.class);
-        } catch (CarbonIntensityApiClientException apiClientEx) {
-            LOGGER.error("Could not retrieve carbon intensity forecast for area code '{}': {}", carbonAwareJobProcessingConfiguration.getAreaCode(), apiClientEx.getMessage(), apiClientEx);
-            return CarbonIntensityForecast.fromException(apiClientEx);
         } catch (Exception e) {
-            LOGGER.error("Error processing carbon intensity forecast for area code '{}': {}", carbonAwareJobProcessingConfiguration.getAreaCode(), e.getMessage(), e);
+            LOGGER.error("Error processing energy prices for area code '{}'", carbonAwareJobProcessingConfiguration.getAreaCode(), e);
             return CarbonIntensityForecast.fromException(e);
         }
     }
 
     private String fetchLatestCarbonIntensityForecastAsStringWithRetries() {
-        return fetchLatestCarbonIntensityForecastAsString();
+        return Exceptions.retryOnException(this::fetchLatestCarbonIntensityForecastAsString, carbonAwareJobProcessingConfiguration.getApiClientRetriesOnException(), 1000);
     }
 
     private String fetchLatestCarbonIntensityForecastAsString() {
@@ -74,7 +70,7 @@ public class CarbonIntensityApiClient {
         if (con.getResponseCode() > 299) {
             throw new CarbonIntensityApiClientException(con.getResponseCode(), readErrorStream(con));
         }
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(con.getInputStream(), UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(con.getInputStream()))) {
             StringBuilder content = new StringBuilder();
             reader.lines().forEach(content::append);
             return content.toString();
@@ -83,7 +79,7 @@ public class CarbonIntensityApiClient {
 
     private String readErrorStream(HttpURLConnection connection) throws IOException {
         if (connection.getErrorStream() != null) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getErrorStream(), UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getErrorStream()))) {
                 return reader.lines().collect(Collectors.joining("\n"));
             }
         }

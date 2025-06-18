@@ -8,18 +8,14 @@ import org.jobrunr.server.carbonaware.CarbonIntensityApiClient;
 import org.jobrunr.server.carbonaware.CarbonIntensityForecast;
 import org.jobrunr.server.dashboard.CarbonIntensityApiErrorNotification;
 import org.jobrunr.server.dashboard.DashboardNotificationManager;
-import org.jobrunr.storage.JobRunrMetadata;
 import org.jobrunr.utils.annotations.VisibleFor;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Predicate;
 
 import static java.lang.String.format;
 import static java.time.Instant.now;
@@ -27,7 +23,6 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
-import static java.util.stream.LongStream.range;
 import static org.jobrunr.storage.Paging.AmountBasedList.ascOnScheduledAt;
 import static org.jobrunr.utils.InstantUtils.isInstantBeforeOrEqualTo;
 
@@ -43,7 +38,6 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
     private final int pageRequestSize;
     private CarbonIntensityForecast carbonIntensityForecast;
     private Instant nextRefreshTime;
-    private Instant nextRunTaskTime;
 
     public ProcessCarbonAwareAwaitingJobsTask(BackgroundJobServer backgroundJobServer) {
         super(backgroundJobServer);
@@ -53,19 +47,14 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
         this.pageRequestSize = backgroundJobServer.getConfiguration().getCarbonAwareAwaitingJobsRequestSize();
         this.carbonIntensityForecast = new CarbonIntensityForecast();
         this.nextRefreshTime = now();
-        this.nextRunTaskTime = now();
     }
 
     @Override
     protected void runTask() {
-        if (isInstantBeforeOrEqualTo(nextRunTaskTime, runStartTime())) {
-            updateCarbonIntensityForecastIfNecessary();
-            processManyJobs(this::getCarbonAwareAwaitingJobs,
-                    this::moveCarbonAwareJobToNextState,
-                    amountProcessed -> LOGGER.debug("Moved {} carbon aware jobs to next state", amountProcessed));
-
-            nextRunTaskTime = nextRunTaskTime.plus(getCarbonAwareJobProcessingConfiguration(backgroundJobServer).getPollInterval());
-        }
+        updateCarbonIntensityForecastIfNecessary();
+        processManyJobs(this::getCarbonAwareAwaitingJobs,
+                this::moveCarbonAwareJobToNextState,
+                amountProcessed -> LOGGER.debug("Moved {} carbon aware jobs to next state", amountProcessed));
     }
 
     private List<Job> getCarbonAwareAwaitingJobs(List<Job> previousResults) {
@@ -80,13 +69,13 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
     private void updateCarbonIntensityForecastIfNecessary() {
         if (isCarbonAwareJobProcessingDisabled()) return;
 
-        if (isInstantBeforeOrEqualTo(nextRefreshTime, runStartTime())) {
+        if (isInstantBeforeOrEqualTo(nextRefreshTime, now())) {
             LOGGER.trace("Updating carbon intensity forecast.");
             updateCarbonIntensityForecast();
             updateNextRefreshTime();
             LOGGER.trace("Carbon intensity forecast updated. Next update is planned for {}", nextRefreshTime);
             if (carbonIntensityForecast.hasError()) {
-                dashboardNotificationManager.notify(new CarbonIntensityApiErrorNotification(carbonIntensityForecast.getApiResponseStatus()));
+                dashboardNotificationManager.notify(new CarbonIntensityApiErrorNotification());
             }
         }
     }
@@ -107,21 +96,17 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
 
         CarbonAwareAwaitingState state = job.getJobState();
         LOGGER.trace("Determining the best moment to schedule Job(id={}, jobName='{}') to minimize carbon impact", job.getId(), job.getJobName());
-        try {
-            if (isCarbonAwareJobProcessingDisabled()) {
-                scheduleJobAt(job, state.getFallbackInstant(), state, "Carbon aware scheduling is disabled, scheduling job at " + state.getFallbackInstant());
-            } else if (isDeadlinePassed(state)) {
-                scheduleJobAt(job, state.getFallbackInstant(), state, "Passed its deadline, scheduling immediately.");
-            } else if (hasTooSmallScheduleMargin(state)) {
-                scheduleJobAt(job, state.getFallbackInstant(), state, "Not enough margin (" + state.getMarginDuration() + ") to be scheduled carbon aware.");
-            } else if (carbonIntensityForecast.hasNoForecastForPeriod(state.getFrom(), state.getTo())) {
-                scheduleJobAt(job, state.getFallbackInstant(), state, getReasonForMissingForecast(state));
-            } else {
-                scheduleJobAt(job, idealMoment(state), state, "At the best moment to minimize carbon impact in " + this.carbonIntensityForecast.getDisplayName());
-            }
-        } catch (Exception e) {
-            LOGGER.error("Error trying to move the carbon aware job to next state", e);
-            scheduleJobAt(job, state.getFallbackInstant(), state, "Unexpected problem scheduling the carbon aware job, scheduling at " + state.getFallbackInstant());
+
+        if (isCarbonAwareJobProcessingDisabled()) {
+            scheduleJobAt(job, state.getFallbackInstant(), state, "Carbon aware scheduling is disabled, scheduling job at " + state.getFallbackInstant());
+        } else if (isDeadlinePassed(state)) {
+            scheduleJobAt(job, now(), state, "Passed its deadline, scheduling now.");
+        } else if (hasTooSmallScheduleMargin(state)) {
+            scheduleJobAt(job, state.getFallbackInstant(), state, "Not enough margin (" + state.getMarginDuration() + ") to be scheduled carbon aware.");
+        } else if (carbonIntensityForecast.hasNoForecastForPeriod(state.getFrom(), state.getTo())) {
+            scheduleJobAt(job, state.getFallbackInstant(), state, getReasonForMissingForecast(state));
+        } else {
+            scheduleJobAt(job, idealMoment(state), state, "At the best moment to minimize carbon impact.");
         }
     }
 
@@ -135,10 +120,9 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
 
     private String getReasonForMissingForecast(CarbonAwareAwaitingState state) {
         if (carbonIntensityForecast.hasError()) {
-            // Do not add error information here to reduce clutter; will be shown in full in the notification centre.
-            return "Error retrieving the carbon intensity forecast. The job will be scheduled at the preferred instant or immediately.";
+            return format("Could not retrieve carbon intensity forecast: %s. Job will be scheduled at pre-defined preferred instant or immediately.", carbonIntensityForecast.getApiResponseStatus().getMessage());
         }
-        return format("No carbon intensity forecast available for region %s at period %s - %s. The job will be scheduled at the preferred instant or immediately.", carbonAwareJobProcessingConfiguration.getAreaCode(), state.getFrom(), state.getTo());
+        return format("No carbon intensity forecast available for region %s at period %s - %s. Job will be scheduled at pre-defined preferred instant or immediately.", carbonAwareJobProcessingConfiguration.getAreaCode(), state.getFrom(), state.getTo());
     }
 
     private void scheduleJobAt(Job job, Instant scheduleAt, CarbonAwareAwaitingState state, String reason) {
@@ -152,7 +136,7 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
     private boolean hasTooSmallScheduleMargin(CarbonAwareAwaitingState state) {
         if (carbonIntensityForecast.hasNoForecast()) return false;
         Duration margin = state.getMarginDuration();
-        return margin.compareTo(carbonIntensityForecast.getForecastInterval().multipliedBy(2)) < 0;
+        return margin.compareTo(carbonIntensityForecast.getForecastInterval().multipliedBy(3)) < 0;
     }
 
     @VisibleFor("testing")
@@ -163,31 +147,6 @@ public class ProcessCarbonAwareAwaitingJobsTask extends AbstractJobZooKeeperTask
             return;
         }
         this.carbonIntensityForecast = carbonIntensityForecast;
-        updateForecastInStorageProvider(carbonIntensityForecast);
-    }
-
-    private void updateForecastInStorageProvider(CarbonIntensityForecast carbonIntensityForecast) {
-        if (carbonIntensityForecast.getForecastEndPeriod() == null) return;
-
-        List<JobRunrMetadata> allForecasts = this.storageProvider.getMetadata("carbon-intensity-forecast");
-        deleteOldUnnecessaryForecasts(allForecasts);
-
-        LocalDate startPeriodOwner = carbonIntensityForecast.getForecastStartPeriod().atZone(ZoneOffset.UTC).toLocalDate();
-        LocalDate endPeriodOwner = carbonIntensityForecast.getForecastEndPeriod().atZone(ZoneOffset.UTC).toLocalDate();
-        Predicate<String> hasNoDataForDate = dateAsString -> allForecasts.stream().noneMatch(m -> m.getOwner().equals(dateAsString));
-        range(0, DAYS.between(startPeriodOwner, endPeriodOwner) + 1)
-                .mapToObj(l -> startPeriodOwner.plusDays(l).toString())
-                .distinct()
-                .filter(hasNoDataForDate)
-                .forEach(owner -> storageProvider.saveMetadata(new JobRunrMetadata("carbon-intensity-forecast", owner, backgroundJobServer.getJsonMapper().serialize(carbonIntensityForecast))));
-    }
-
-    private void deleteOldUnnecessaryForecasts(List<JobRunrMetadata> allForecasts) {
-        Duration jobCompletelyDeletedAfter = backgroundJobServer.getConfiguration().getDeleteSucceededJobsAfter().plus(backgroundJobServer.getConfiguration().getPermanentlyDeleteDeletedJobsAfter());
-        String deleteForecastAfter = now().minus(jobCompletelyDeletedAfter).atZone(ZoneOffset.UTC).toLocalDate().toString();
-        allForecasts.stream()
-                .filter(metadata -> metadata.getOwner().compareTo(deleteForecastAfter) < 0)
-                .forEach(metadata -> storageProvider.deleteMetadata(metadata.getName(), metadata.getOwner()));
     }
 
     private void updateNextRefreshTime() {
