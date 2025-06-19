@@ -13,6 +13,11 @@ import java.util.BitSet;
 
 /**
  * Schedule class represents a parsed crontab expression.
+ *
+ * <p>
+ * The schedule class cannot be instantiated using a constructor, a Schedule
+ * object can be obtain by using the static {@link #create} method, which parses
+ * a crontab expression and creates a Schedule object.
  * <p>
  * Original version <a href="https://github.com/asahaf/javacron">https://github.com/asahaf/javacron</a>
  *
@@ -33,20 +38,25 @@ public class CronExpression extends Schedule {
     private static final CronFieldParser MONTHS_FIELD_PARSER = new CronFieldParser(CronFieldType.MONTH);
     private static final CronFieldParser DAY_OF_WEEK_FIELD_PARSER = new CronFieldParser(CronFieldType.DAY_OF_WEEK);
 
-    private final boolean hasSecondsField;
-    private final DaysAndDaysOfWeekRelation daysAndDaysOfWeekRelation;
-    private final BitSet seconds;
-    private final BitSet minutes;
-    private final BitSet hours;
-    private final BitSet days;
-    private final BitSet months;
-    private final BitSet daysOfWeek;
-    private final BitSet daysOf5Weeks;
-    private final boolean isLastDayOfMonth;
+    private CronExpression() {
+    }
+
+    private String expression;
+
+    private boolean hasSecondsField;
+    private DaysAndDaysOfWeekRelation daysAndDaysOfWeekRelation;
+    private BitSet seconds;
+    private BitSet minutes;
+    private BitSet hours;
+    private BitSet days;
+    private BitSet months;
+    private BitSet daysOfWeek;
+    private BitSet daysOf5Weeks;
+    private boolean isLastDayOfMonth;
     private boolean isSpecificLastDayOfMonth;
 
     /**
-     * Parses crontab expression, with optional carbon aware margin, and create a Schedule object representing that
+     * Parses crontab expression and create a Schedule object representing that
      * expression.
      * <p>
      * The expression string can be 5 fields expression for minutes resolution.
@@ -78,7 +88,8 @@ public class CronExpression extends Schedule {
      * "* * * * * *"
      * </pre>
      *
-     * @param expression a crontab expression string, with optional carbon aware margin, used to create Schedule.
+     * @param expression a crontab expression string used to create Schedule.
+     * @return Schedule object created based on the supplied crontab expression.
      * @throws InvalidCronExpressionException if the provided crontab expression is
      *                                        invalid. The crontab expression is
      *                                        considered invalid if it is not properly
@@ -91,66 +102,68 @@ public class CronExpression extends Schedule {
      *                                        never has 30 days and a schedule like this
      *                                        never occurs.
      */
-    public CronExpression(String expression) {
-        super(expression);
-        if (getExpression().isEmpty()) {
-            throw new InvalidCronExpressionException("Empty cron expression");
+    public static CronExpression create(String expression) {
+        if (expression.isEmpty()) {
+            throw new InvalidCronExpressionException("empty expression");
         }
-        String[] fields = getExpression().trim().toLowerCase().split("\\s+");
+        String[] fields = expression.trim().toLowerCase().split("\\s+");
         int count = fields.length;
         if (count > 6 || count < 5) {
             throw new InvalidCronExpressionException(
-                    "crontab expression should have 6 fields for (seconds resolution) or 5 fields for (minutes resolution). Provided: " + expression);
+                    "crontab expression should have 6 fields for (seconds resolution) or 5 fields for (minutes resolution)");
         }
-        this.hasSecondsField = count == 6;
+        CronExpression cronExpression = new CronExpression();
+        cronExpression.hasSecondsField = count == 6;
         String token;
         int index = 0;
-        if (this.hasSecondsField) {
+        if (cronExpression.hasSecondsField) {
             token = fields[index++];
-            this.seconds = CronExpression.SECONDS_FIELD_PARSER.parse(token);
+            cronExpression.seconds = CronExpression.SECONDS_FIELD_PARSER.parse(token);
         } else {
-            this.seconds = new BitSet(1);
-            this.seconds.set(0);
+            cronExpression.seconds = new BitSet(1);
+            cronExpression.seconds.set(0);
         }
         token = fields[index++];
-        this.minutes = CronExpression.MINUTES_FIELD_PARSER.parse(token);
+        cronExpression.minutes = CronExpression.MINUTES_FIELD_PARSER.parse(token);
 
         token = fields[index++];
-        this.hours = CronExpression.HOURS_FIELD_PARSER.parse(token);
+        cronExpression.hours = CronExpression.HOURS_FIELD_PARSER.parse(token);
 
         token = fields[index++];
         String daysToken = token;
-        this.days = CronExpression.DAYS_FIELD_PARSER.parse(token);
-        this.isLastDayOfMonth = token.equals("l");
+        cronExpression.days = CronExpression.DAYS_FIELD_PARSER.parse(token);
+        cronExpression.isLastDayOfMonth = token.equals("l");
         boolean daysStartWithAsterisk = token.startsWith("*");
 
         token = fields[index++];
-        this.months = CronExpression.MONTHS_FIELD_PARSER.parse(token);
+        cronExpression.months = CronExpression.MONTHS_FIELD_PARSER.parse(token);
 
         token = fields[index++];
-        this.daysOfWeek = CronExpression.DAY_OF_WEEK_FIELD_PARSER.parse(token);
+        cronExpression.daysOfWeek = CronExpression.DAY_OF_WEEK_FIELD_PARSER.parse(token);
         boolean daysOfWeekStartAsterisk = token.startsWith("*");
 
         if (token.length() == 2 && token.endsWith("l")) {
-            if (this.isLastDayOfMonth) {
+            if (cronExpression.isLastDayOfMonth) {
                 throw new InvalidCronExpressionException("You can only specify the last day of month week in either the DAY field or in the DAY_OF_WEEK field, not both.");
             }
             if (!daysToken.equalsIgnoreCase("*")) {
                 throw new InvalidCronExpressionException("when last days of month is specified. the day of the month must be \"*\"");
             }
-            // this flag will be used later for finding the next schedule as some months have less than 31 days
-            this.isSpecificLastDayOfMonth = true;
+            // this flag will be used later duing finding the next schedule as some months have less than 31 days
+            cronExpression.isSpecificLastDayOfMonth = true;
         }
-        this.daysOf5Weeks = generateDaysOf5Weeks(this.daysOfWeek);
+        cronExpression.daysOf5Weeks = generateDaysOf5Weeks(cronExpression.daysOfWeek);
 
-        this.daysAndDaysOfWeekRelation = (daysStartWithAsterisk || daysOfWeekStartAsterisk)
+        cronExpression.daysAndDaysOfWeekRelation = (daysStartWithAsterisk || daysOfWeekStartAsterisk)
                 ? DaysAndDaysOfWeekRelation.INTERSECT
                 : DaysAndDaysOfWeekRelation.UNION;
 
-        if (!this.canScheduleActuallyOccur())
+        if (!cronExpression.canScheduleActuallyOccur())
             throw new InvalidCronExpressionException("Cron expression not valid. The specified months do not have the day 30th or the day 31st");
+        cronExpression.expression = expression.trim();
+        return cronExpression;
     }
-    
+
     /**
      * Calculates the next occurrence based on provided base time.
      *
@@ -283,6 +296,10 @@ public class CronExpression extends Schedule {
         return result;
     }
 
+    public String getExpression() {
+        return expression;
+    }
+
     private boolean canScheduleActuallyOccur() {
         if (this.daysAndDaysOfWeekRelation == DaysAndDaysOfWeekRelation.UNION || this.days.nextSetBit(0) < 29)
             return true;
@@ -354,5 +371,10 @@ public class CronExpression extends Schedule {
             }
         }
         return updatedDays;
+    }
+
+    @Override
+    public String toString() {
+        return expression;
     }
 }

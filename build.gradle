@@ -18,7 +18,7 @@ nexusPublishing {
 
 subprojects {
     group = 'org.jobrunr'
-    version = System.getenv('CI_COMMIT_TAG')?.replace("v", "") ?: "v1.0.0-SNAPSHOT".replace("v", "")
+    version = System.getenv('DRONE_TAG')?.replace("v", "") ?: "v1.0.0-SNAPSHOT".replace("v", "")
 }
 
 def isNonStable = { String version ->
@@ -33,18 +33,6 @@ def isNonStable = { String version ->
 tasks.named("dependencyUpdates").configure {
     rejectVersionIf {
         isNonStable(it.candidate.version) && !isNonStable(it.currentVersion)
-    }
-}
-
-
-sonar {
-    properties {
-        property "sonar.sourceEncoding", "UTF-8"
-        property "sonar.projectKey", "jobrunr_jobrunr"
-        property "sonar.organization", "jobrunr"
-        property "sonar.branch.name", "v8"
-        property "sonar.branch.target", "v8"
-        property "sonar.coverage.jacoco.xmlReportPaths", "/tmp/reports/$project.name/jacocoTestCoverage.xml"
     }
 }
 
