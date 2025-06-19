@@ -1,19 +1,20 @@
 package org.jobrunr.jobs;
 
-import org.jobrunr.jobs.RecurringJob.CreatedBy;
 import org.jobrunr.jobs.details.JobDetailsAsmGenerator;
 import org.jobrunr.jobs.lambdas.IocJobLambda;
 import org.jobrunr.jobs.lambdas.JobLambda;
 import org.jobrunr.scheduling.Schedule;
 import org.jobrunr.scheduling.cron.Cron;
+import org.jobrunr.scheduling.cron.CronExpression;
+import org.jobrunr.scheduling.interval.Interval;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.List;
+import java.util.Set;
 
-import static java.util.Arrays.asList;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.defaultJobDetails;
-import static org.jobrunr.scheduling.ScheduleExpressionType.createScheduleFromString;
+import static org.jobrunr.utils.CollectionUtils.asSet;
 
 public class RecurringJobTestBuilder {
 
@@ -23,8 +24,7 @@ public class RecurringJobTestBuilder {
     private JobDetails jobDetails;
     private Schedule schedule;
     private ZoneId zoneId;
-    private List<String> labels;
-    private CreatedBy createdBy = CreatedBy.API;
+    private Set<String> labels;
     private Instant createdAt = Instant.now();
 
     private RecurringJobTestBuilder() {
@@ -85,7 +85,7 @@ public class RecurringJobTestBuilder {
     }
 
     public RecurringJobTestBuilder withCronExpression(String cronExpression) {
-        this.schedule = createScheduleFromString(cronExpression);
+        this.schedule = CronExpression.create(cronExpression);
         return this;
     }
 
@@ -99,27 +99,18 @@ public class RecurringJobTestBuilder {
     }
 
     public RecurringJobTestBuilder withIntervalExpression(String intervalExpression, Instant createdAt) {
-        this.schedule = createScheduleFromString(intervalExpression);
+        this.schedule = new Interval(Duration.parse(intervalExpression));
         this.createdAt = createdAt;
         return this;
     }
 
-    public RecurringJobTestBuilder withScheduleExpression(String scheduleExpression) {
-        return withCronExpression(scheduleExpression);
-    }
-
     public RecurringJobTestBuilder withLabels(String... labels) {
-        this.labels = asList(labels);
-        return this;
-    }
-
-    public RecurringJobTestBuilder withCreatedBy(CreatedBy createdBy) {
-        this.createdBy = createdBy;
+        this.labels = asSet(labels);
         return this;
     }
 
     public RecurringJob build() {
-        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, schedule, zoneId, createdBy, createdAt);
+        final RecurringJob recurringJob = new RecurringJob(id, jobDetails, schedule, zoneId, createdAt);
         if (amountOfRetries != null) {
             recurringJob.setAmountOfRetries(amountOfRetries);
         }

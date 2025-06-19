@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +21,7 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnBean(MongoClient.class)
 @AutoConfigureAfter(MongoAutoConfiguration.class)
 @AutoConfigureBefore(JobRunrAutoConfiguration.class)
-@ConditionalOnProperty(prefix = "jobrunr.database", name = "type", havingValue = "mongodb", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "org.jobrunr.database", name = "type", havingValue = "mongodb", matchIfMissing = true)
 public class JobRunrMongoDBStorageAutoConfiguration {
 
     @Bean(name = "storageProvider", destroyMethod = "close")

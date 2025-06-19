@@ -16,7 +16,7 @@ public class OracleStorageProvider extends DefaultSqlStorageProvider {
     }
 
     public OracleStorageProvider(DataSource dataSource, DatabaseOptions databaseOptions) {
-        this(dataSource, null, databaseOptions);
+        super(dataSource, new OracleDialect(), databaseOptions);
     }
 
     public OracleStorageProvider(DataSource dataSource, String tablePrefix, DatabaseOptions databaseOptions) {

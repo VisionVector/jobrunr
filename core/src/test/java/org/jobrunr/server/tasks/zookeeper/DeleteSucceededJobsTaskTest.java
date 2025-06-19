@@ -10,24 +10,25 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.List;
 
 import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.SECONDS;
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.within;
 import static org.jobrunr.JobRunrAssertions.assertThat;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.jobDetails;
 import static org.jobrunr.jobs.JobDetailsTestBuilder.methodThatDoesNotExistJobDetails;
 import static org.jobrunr.jobs.JobTestBuilder.aSucceededJob;
+import static org.jobrunr.jobs.JobTestBuilder.emptyJobList;
 import static org.jobrunr.jobs.states.StateName.SUCCEEDED;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class DeleteSucceededJobsTaskTest extends AbstractTaskTest {
 
@@ -47,7 +48,7 @@ class DeleteSucceededJobsTaskTest extends AbstractTaskTest {
     void testTask() {
         Job succeededJob1 = aSucceededJob().build();
         Job succeededJob2 = aSucceededJob().build();
-        whenGetJobsToDeleteThenReturn(List.of(succeededJob1, succeededJob2));
+        when(storageProvider.getJobList(eq(SUCCEEDED), any(), any())).thenReturn(asList(succeededJob1, succeededJob2), emptyJobList());
         runTask(task);
 
         verify(storageProvider).save(anyList());
@@ -73,7 +74,10 @@ class DeleteSucceededJobsTaskTest extends AbstractTaskTest {
     void taskMovesSucceededJobsToDeletedStateAlsoForMethodsThatDontExistAnymore() {
         Job job = aSucceededJob().withJobDetails(methodThatDoesNotExistJobDetails()).build();
 
-        whenGetJobsToDeleteThenReturn(singletonList(job));
+        lenient().when(storageProvider.getJobList(eq(SUCCEEDED), any(Instant.class), any()))
+                .thenReturn(
+                        singletonList(job),
+                        emptyJobList());
 
         // WHEN
         runTask(task);
@@ -87,13 +91,16 @@ class DeleteSucceededJobsTaskTest extends AbstractTaskTest {
     @Test
     void taskMovesSucceededJobsToDeletedStateAlsoForInterfacesWithMethodsThatDontExistAnymore() {
         // GIVEN
-        Job job = aSucceededJob().withJobDetails(jobDetails()
-                        .withClassName(TestServiceInterface.class)
-                        .withMethodName("methodThatDoesNotExist")
-                        .build())
-                .build();
-
-        whenGetJobsToDeleteThenReturn(singletonList(job));
+        lenient().when(storageProvider.getJobList(eq(SUCCEEDED), any(Instant.class), any()))
+                .thenReturn(
+                        asList(aSucceededJob()
+                                .withJobDetails(jobDetails()
+                                        .withClassName(TestServiceInterface.class)
+                                        .withMethodName("methodThatDoesNotExist")
+                                        .build())
+                                .build()),
+                        emptyJobList()
+                );
 
         // WHEN
         runTask(task);
@@ -102,11 +109,5 @@ class DeleteSucceededJobsTaskTest extends AbstractTaskTest {
         assertThat(logger).hasNoWarnLogMessages();
         verify(storageProvider).save(anyList());
         verify(storageProvider).publishTotalAmountOfSucceededJobs(1);
-    }
-
-    private void whenGetJobsToDeleteThenReturn(List<Job> jobs) {
-        doReturn(jobs, Collections.<Job>emptyList())
-                .when(storageProvider)
-                .getJobList(eq(SUCCEEDED), any(Instant.class), any());
     }
 }
