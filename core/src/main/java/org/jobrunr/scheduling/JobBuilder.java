@@ -8,16 +8,18 @@ import org.jobrunr.jobs.lambdas.JobLambda;
 import org.jobrunr.jobs.lambdas.JobRequest;
 import org.jobrunr.jobs.lambdas.JobRunrJob;
 import org.jobrunr.jobs.states.AbstractJobState;
+import org.jobrunr.jobs.states.CarbonAwareAwaitingState;
 import org.jobrunr.jobs.states.EnqueuedState;
 import org.jobrunr.jobs.states.ScheduledState;
+import org.jobrunr.scheduling.carbonaware.CarbonAwarePeriod;
 import org.jobrunr.utils.JobUtils;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
-import static org.jobrunr.utils.CollectionUtils.asSet;
+import static java.util.Arrays.asList;
 
 /**
  * This class is used to build a {@link Job} using a job lambda or a {@link JobRequest}.
@@ -50,8 +52,9 @@ public class JobBuilder {
     private UUID jobId;
     private String jobName;
     private Instant scheduleAt;
+    private CarbonAwarePeriod carbonAwarePeriod;
     private Integer retries;
-    private Set<String> labels;
+    private List<String> labels;
     private JobRunrJob jobLambda;
     private JobRequest jobRequest;
 
@@ -109,6 +112,17 @@ public class JobBuilder {
     }
 
     /**
+     * Allows to specify the carbonAwarePeriod, in order to schedule the job in the hour of the period when the electricity has the lowest carbon emissions
+     *
+     * @param carbonAwarePeriod the allowed time period (from,to) in which the job has to run
+     * @return the same builder instance which provides a fluent api
+     */
+    public JobBuilder scheduleCarbonAware(CarbonAwarePeriod carbonAwarePeriod) {
+        this.carbonAwarePeriod = carbonAwarePeriod;
+        return this;
+    }
+
+    /**
      * Allows to specify the amount of retries for a job when it fails
      *
      * @param amountOfRetries the amount of retries that JobRunr will perform in case the job fails
@@ -127,17 +141,17 @@ public class JobBuilder {
      * @return the same builder instance which provides a fluent api
      */
     public JobBuilder withLabels(String... labels) {
-        return withLabels(asSet(labels));
+        return withLabels(asList(labels));
     }
 
     /**
      * Allows to provide a set of labels to be shown in the dashboard.
      * A maximum of 3 labels can be provided per job. Each label has a max length of 45 characters.
      *
-     * @param labels an array of labels to be added to the recurring job
+     * @param labels a list of labels to be added to the recurring job
      * @return the same builder instance which provides a fluent api
      */
-    public JobBuilder withLabels(Set<String> labels) {
+    public JobBuilder withLabels(List<String> labels) {
         this.labels = labels;
         return this;
     }
@@ -241,8 +255,14 @@ public class JobBuilder {
     }
 
     private AbstractJobState getState() {
+        if (this.scheduleAt != null && this.carbonAwarePeriod != null) {
+            throw new IllegalArgumentException("You called either scheduleAt() or scheduleIn() and scheduleCarbonAware(), which is not allowed. Specify either a time to schedule the job " +
+                    "or allow a carbonAwarePeriod for the job to be scheduled, not both.");
+        }
         if (this.scheduleAt != null) {
             return new ScheduledState(this.scheduleAt);
+        } else if (this.carbonAwarePeriod != null) {
+            return new CarbonAwareAwaitingState(carbonAwarePeriod);
         } else {
             return new EnqueuedState();
         }
