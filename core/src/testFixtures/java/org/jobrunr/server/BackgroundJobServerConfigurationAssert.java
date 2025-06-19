@@ -14,9 +14,7 @@ public class BackgroundJobServerConfigurationAssert extends AbstractAssert<Backg
     }
 
     public static BackgroundJobServerConfigurationAssert assertThat(BackgroundJobServerConfiguration backgroundJobServerConfiguration) {
-        return new BackgroundJobServerConfigurationAssert(backgroundJobServerConfiguration != null
-                ? new BackgroundJobServerConfigurationReader(backgroundJobServerConfiguration)
-                : null);
+        return new BackgroundJobServerConfigurationAssert(new BackgroundJobServerConfigurationReader(backgroundJobServerConfiguration));
     }
 
     public BackgroundJobServerConfigurationAssert hasName(String name) {

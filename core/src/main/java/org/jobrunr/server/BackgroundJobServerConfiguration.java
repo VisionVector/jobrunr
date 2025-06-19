@@ -1,6 +1,5 @@
 package org.jobrunr.server;
 
-import org.jobrunr.server.carbonaware.CarbonAwareJobProcessingConfiguration;
 import org.jobrunr.server.configuration.BackgroundJobServerWorkerPolicy;
 import org.jobrunr.server.configuration.ConcurrentJobModificationPolicy;
 import org.jobrunr.server.configuration.DefaultBackgroundJobServerWorkerPolicy;
@@ -25,7 +24,7 @@ public class BackgroundJobServerConfiguration {
     public static final Duration DEFAULT_DELETE_SUCCEEDED_JOBS_DURATION = Duration.ofHours(36);
     public static final Duration DEFAULT_PERMANENTLY_DELETE_JOBS_DURATION = Duration.ofHours(72);
     public static final Duration DEFAULT_INTERRUPT_JOBS_AWAIT_DURATION_ON_STOP_BACKGROUND_JOB_SERVER = Duration.ofSeconds(10);
-    int carbonAwareAwaitingJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
+
     int scheduledJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
     int orphanedJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
     int succeededJobsRequestSize = DEFAULT_PAGE_REQUEST_SIZE;
@@ -38,7 +37,6 @@ public class BackgroundJobServerConfiguration {
     Duration interruptJobsAwaitDurationOnStopBackgroundJobServer = DEFAULT_INTERRUPT_JOBS_AWAIT_DURATION_ON_STOP_BACKGROUND_JOB_SERVER;
     BackgroundJobServerWorkerPolicy backgroundJobServerWorkerPolicy = new DefaultBackgroundJobServerWorkerPolicy();
     ConcurrentJobModificationPolicy concurrentJobModificationPolicy = new DefaultConcurrentJobModificationPolicy();
-    CarbonAwareJobProcessingConfiguration carbonAwareJobProcessingConfiguration = CarbonAwareJobProcessingConfiguration.usingDisabledCarbonAwareJobProcessingConfiguration();
 
     private BackgroundJobServerConfiguration() {
 
@@ -149,17 +147,6 @@ public class BackgroundJobServerConfiguration {
     }
 
     /**
-     * Allows to set the maximum number of carbon aware jobs to update from awaiting to scheduled state per database round-trip.
-     *
-     * @param awaitingJobRequestSize maximum number of jobs to update per database round-trip
-     * @return the same configuration instance which provides a fluent api
-     */
-    public BackgroundJobServerConfiguration andCarbonAwaitingJobsRequestSize(int awaitingJobRequestSize) {
-        this.carbonAwareAwaitingJobsRequestSize = awaitingJobRequestSize;
-        return this;
-    }
-
-    /**
      * Allows to set the query size for misfired jobs per database round-trip (to retry them).
      *
      * @param orphanedJobsRequestSize maximum number of misfired jobs to check per database round-trip
@@ -228,16 +215,6 @@ public class BackgroundJobServerConfiguration {
         return this;
     }
 
-    /**
-     * Allows to configure carbon aware job scheduling using the given {@link CarbonAwareJobProcessingConfiguration}.
-     *
-     * @param carbonAwareJobProcessingConfiguration the carbonAwareJobProcessingConfiguration to use for scheduling jobs in a moment of low carbon emissions.
-     * @return the same configuration instance which provides a fluent api
-     */
-    public BackgroundJobServerConfiguration andCarbonAwareJobProcessingConfiguration(CarbonAwareJobProcessingConfiguration carbonAwareJobProcessingConfiguration) {
-        this.carbonAwareJobProcessingConfiguration = carbonAwareJobProcessingConfiguration;
-        return this;
-    }
 
     private static String getHostName() {
         try {

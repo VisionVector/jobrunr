@@ -1,15 +1,15 @@
+import { useState, useEffect } from 'react';
 import {Link} from "react-router-dom";
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import Chip from '@mui/material/Chip';
 import {Schedule} from "@mui/icons-material";
-import {AlertCircleOutline, Check, Cogs, Delete, LockClock, TimerSand} from "mdi-material-ui";
-import {ListItemButton} from "@mui/material";
-import {StatChip} from "../ui/StatChip";
-import {useJobStats} from "../../hooks/useJobStats";
+import {AlertCircleOutline, Check, Cogs, Delete, TimerSand} from "mdi-material-ui";
+import statsState from "../../StatsStateContext";
 
 const categories = [
-    {name: "awaiting", state: "AWAITING", label: "Pending", icon: <LockClock/>},
     {name: "scheduled", state: "SCHEDULED", label: "Scheduled", icon: <Schedule/>},
     {name: "enqueued", state: "ENQUEUED", label: "Enqueued", icon: <TimerSand/>},
     {name: "processing", state: "PROCESSING", label: "Processing", icon: <Cogs/>},
@@ -19,17 +19,22 @@ const categories = [
 ];
 
 const Sidebar = () => {
-    const [stats, _] = useJobStats();
+    const [stats, setStats] = useState(statsState.getStats());
+    useEffect(() => {
+        statsState.addListener(setStats);
+        return () => statsState.removeListener(setStats);
+    }, [])
 
     return (
         <List>
             <List component="div" disablePadding>
                 {categories.map(({name, state, label, icon}) => (
-                    <ListItemButton id={`${name}-menu-btn`} key={label} title={label} component={Link} to={`/dashboard/jobs?state=${state}`}>
+                    <ListItem id={`${name}-menu-btn`} button key={label} title={label}
+                              component={Link} to={`/dashboard/jobs?state=${state}`}>
                         <ListItemIcon>{icon}</ListItemIcon>
                         <ListItemText primary={label}/>
-                        <StatChip label={stats[name]}/>
-                    </ListItemButton>
+                        <Chip label={stats[name]}/>
+                    </ListItem>
                 ))}
             </List>
         </List>

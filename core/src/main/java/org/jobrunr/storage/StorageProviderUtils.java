@@ -96,7 +96,6 @@ public class StorageProviderUtils {
         public static final String NAME = "jobs_stats";
 
         public static final String FIELD_TOTAL = "total";
-        public static final String FIELD_AWAITING = "awaiting";
         public static final String FIELD_SCHEDULED = "scheduled";
         public static final String FIELD_ENQUEUED = "enqueued";
         public static final String FIELD_PROCESSING = "processing";

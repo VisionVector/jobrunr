@@ -35,7 +35,7 @@ const Succeeded = ({jobState}) => {
     return (
         <JobState
             state="success"
-            title="Job Processing Succeeded"
+            title="Job processing succeeded"
             date={jobState.createdAt}
         >
             <ul style={{margin: 0, padding: 0, listStylePosition: "inside"}}>

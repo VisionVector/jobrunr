@@ -11,9 +11,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import static java.util.stream.Collectors.toList;
-import static org.jobrunr.storage.StorageProviderUtils.RecurringJobs.FIELD_CREATED_AT;
-import static org.jobrunr.storage.StorageProviderUtils.RecurringJobs.FIELD_ID;
-import static org.jobrunr.storage.StorageProviderUtils.RecurringJobs.FIELD_JOB_AS_JSON;
+import static org.jobrunr.storage.StorageProviderUtils.RecurringJobs.*;
 
 public class RecurringJobTable extends Sql<RecurringJob> {
 
@@ -61,4 +59,6 @@ public class RecurringJobTable extends Sql<RecurringJob> {
     private RecurringJob toRecurringJob(SqlResultSet resultSet) {
         return jobMapper.deserializeRecurringJob(resultSet.asString(FIELD_JOB_AS_JSON));
     }
+
+
 }

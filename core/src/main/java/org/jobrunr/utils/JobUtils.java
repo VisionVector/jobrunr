@@ -3,7 +3,6 @@ package org.jobrunr.utils;
 import org.jobrunr.jobs.JobDetails;
 import org.jobrunr.jobs.JobParameter;
 import org.jobrunr.jobs.annotations.Job;
-import org.jobrunr.jobs.annotations.Recurring;
 import org.jobrunr.jobs.context.JobContext;
 import org.jobrunr.scheduling.exceptions.JobClassNotFoundException;
 import org.jobrunr.scheduling.exceptions.JobMethodNotFoundException;
@@ -78,10 +77,6 @@ public class JobUtils {
 
     public static Optional<Job> getJobAnnotation(JobDetails jobDetails) {
         return cast(getJobAnnotations(jobDetails).filter(jobAnnotation -> jobAnnotation.annotationType().equals(Job.class)).findFirst());
-    }
-
-    public static Optional<Recurring> getRecurringAnnotation(JobDetails jobDetails) {
-        return cast(getJobAnnotations(jobDetails).filter(jobAnnotation -> jobAnnotation.annotationType().equals(Recurring.class)).findFirst());
     }
 
     public static String getJobSignature(org.jobrunr.jobs.Job job) {
