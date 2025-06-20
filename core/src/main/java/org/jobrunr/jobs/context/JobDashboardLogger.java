@@ -3,7 +3,6 @@ package org.jobrunr.jobs.context;
 import org.jobrunr.jobs.Job;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -62,10 +61,6 @@ public class JobDashboardLogger {
             this.logLines = new ConcurrentLinkedQueue<>();
         }
 
-        public JobDashboardLogLines(ConcurrentLinkedQueue<JobDashboardLogLine> logLines) {
-            this.logLines = logLines;
-        }
-
         public void add(JobDashboardLogLine line) {
             logLines.add(line);
         }
@@ -88,12 +83,6 @@ public class JobDashboardLogger {
         public JobDashboardLogLine(Level level, String logMessage) {
             this.level = level;
             this.logInstant = Instant.now();
-            this.logMessage = logMessage;
-        }
-
-        public JobDashboardLogLine(Level level, Instant logInstant, String logMessage) {
-            this.level = level;
-            this.logInstant = logInstant;
             this.logMessage = logMessage;
         }
 

@@ -10,14 +10,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 
 public class StaticFileHttpHandler extends AbstractHttpExchangeHandler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StaticFileHttpHandler.class);
-    private static final Set<String> ALLOWED_STATIC_FILE_EXTENSIONS = new HashSet<>(Arrays.asList(".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".txt", ".json", ".ico"));
 
     private final String contextPath;
     private final String rootDir;
@@ -41,10 +37,10 @@ public class StaticFileHttpHandler extends AbstractHttpExchangeHandler {
     @Override
     public void handle(HttpExchange httpExchange) {
         try {
-            String requestPath = httpExchange.getRequestURI().getPath();
-            requestPath = sanitizeRequestUri(requestPath);
+            String requestUri = httpExchange.getRequestURI().toString();
+            requestUri = sanitizeRequestUri(requestUri);
 
-            final String toServe = requestPath.substring((contextPath + "/").length());
+            final String toServe = requestUri.substring((contextPath + "/").length());
             final URL resource = this.getClass().getClassLoader().getResource(rootDir + toServe);
             if (resource != null) {
                 httpExchange.getResponseHeaders().add(ContentType._HEADER_NAME, ContentType.from(toServe));
@@ -59,18 +55,18 @@ public class StaticFileHttpHandler extends AbstractHttpExchangeHandler {
         }
     }
 
-    private String sanitizeRequestUri(String requestPath) {
-        if (isStaticFile(requestPath)) {
-            return requestPath;
+    private String sanitizeRequestUri(String requestUri) {
+        if (requestUri.contains("/static/")) {
+            return requestUri;
         } else if (singlePageApp) {
             return contextPath + "/index.html";
         } else {
-            if (requestPath.equals(contextPath)) {
-                requestPath += "/index.html";
-            } else if (requestPath.equals(contextPath + "/")) {
-                requestPath += "index.html";
+            if (requestUri.equals(contextPath)) {
+                requestUri += "/index.html";
+            } else if (requestUri.equals(contextPath + "/")) {
+                requestUri += "index.html";
             }
-            return requestPath;
+            return requestUri;
         }
     }
 
@@ -78,15 +74,5 @@ public class StaticFileHttpHandler extends AbstractHttpExchangeHandler {
         try (InputStream inputStream = resource.openStream(); OutputStream outputStream = httpExchange.getResponseBody()) {
             IOUtils.copyStream(inputStream, outputStream);
         }
-    }
-
-    private boolean isStaticFile(String path) {
-        return path.contains("/static/") || hasStaticFileExtension(path);
-    }
-
-    private boolean hasStaticFileExtension(String path) {
-        int extensionIndex = path.lastIndexOf('.');
-        if (extensionIndex == -1) return false;
-        return ALLOWED_STATIC_FILE_EXTENSIONS.contains(path.substring(extensionIndex));
     }
 }

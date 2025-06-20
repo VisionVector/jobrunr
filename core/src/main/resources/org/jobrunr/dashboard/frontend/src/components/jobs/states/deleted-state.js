@@ -3,7 +3,7 @@ import {JobState} from "./job-state";
 const Deleted = ({jobState}) => {
     return (
         <JobState
-            title="Job Deleted"
+            title="Job deleted"
             state="deleted"
             date={jobState.createdAt}
             canExpand={!!jobState.reason}

@@ -5,17 +5,8 @@ import org.jobrunr.jobs.lambdas.IocJobLambda;
 import org.jobrunr.jobs.lambdas.IocJobLambdaFromStream;
 import org.jobrunr.jobs.lambdas.JobLambda;
 import org.jobrunr.jobs.lambdas.JobLambdaFromStream;
-import org.jobrunr.scheduling.carbonaware.CarbonAwarePeriod;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.chrono.ChronoLocalDateTime;
-import java.time.chrono.ChronoZonedDateTime;
-import java.time.temporal.Temporal;
+import java.time.*;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -34,7 +25,6 @@ public class BackgroundJob {
 
     /**
      * Creates a new {@link org.jobrunr.jobs.Job} using a {@link JobBuilder} that can be enqueued or scheduled and provides an alternative to the job annotation.
-     *
      * @param jobBuilder the jobBuilder with all the details of the job
      * @return the id of the job
      */
@@ -153,108 +143,283 @@ public class BackgroundJob {
 
     /**
      * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
-     *
-     * <h5>Supported Temporal Types:</h5>
-     * <ul>
-     *     <li>{@link Instant}</li>
-     *     <li>{@link ChronoLocalDateTime} (e.g., {@link LocalDateTime}): converted to {@link Instant} using {@link ZoneId#systemDefault()}</li>
-     *     <li>{@link ChronoZonedDateTime}) (e.g., {@link ZonedDateTime})</li>
-     *     <li>{@link OffsetDateTime}</li>
-     * </ul>
-     *
-     * <h5>An Example with Instant:</h5>
+     * <h5>An example:</h5>
      * <pre>{@code
      *      MyService service = new MyService();
-     *      BackgroundJob.schedule(Instant.now().plusHours(5), () -> service.doWork());
+     *      BackgroundJob.schedule(ZonedDateTime.now().plusHours(5), () -> service.doWork());
      * }</pre>
      *
-     * @param scheduleAt The moment in time at which the job will be enqueued.
-     * @param job        the lambda which defines the fire-and-forget job
+     * @param zonedDateTime The moment in time at which the job will be enqueued.
+     * @param job           the lambda which defines the fire-and-forget job
      * @return the id of the Job
      */
-    public static JobId schedule(Temporal scheduleAt, JobLambda job) {
+    public static JobId schedule(ZonedDateTime zonedDateTime, JobLambda job) {
         verifyJobScheduler();
-        return jobScheduler.schedule(scheduleAt, job);
+        return jobScheduler.schedule(zonedDateTime, job);
     }
 
     /**
      * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
      * If a job with that id already exists, JobRunr will not save it again.
-     *
-     * <h5>Supported Temporal Types:</h5>
-     * <ul>
-     *     <li>{@link Instant}</li>
-     *     <li>{@link ChronoLocalDateTime} (e.g., {@link LocalDateTime}): converted to {@link Instant} using {@link ZoneId#systemDefault()}</li>
-     *     <li>{@link ChronoZonedDateTime}) (e.g., {@link ZonedDateTime})</li>
-     *     <li>{@link OffsetDateTime}</li>
-     * </ul>
-     *
-     * <h5>An Example with Instant:</h5>
+     * <h5>An example:</h5>
      * <pre>{@code
      *      MyService service = new MyService();
-     *      BackgroundJob.schedule(id, Instant.now().plusHours(5), () -> service.doWork());
+     *      BackgroundJob.schedule(id, ZonedDateTime.now().plusHours(5), () -> service.doWork());
      * }</pre>
      *
-     * @param id         the uuid with which to save the job
-     * @param scheduleAt The moment in time at which the job will be enqueued.
-     * @param job        the lambda which defines the fire-and-forget job
+     * @param id            the uuid with which to save the job
+     * @param zonedDateTime The moment in time at which the job will be enqueued.
+     * @param job           the lambda which defines the fire-and-forget job
      * @return the id of the Job
      */
-    public static JobId schedule(UUID id, Temporal scheduleAt, JobLambda job) {
+    public static JobId schedule(UUID id, ZonedDateTime zonedDateTime, JobLambda job) {
         verifyJobScheduler();
-        return jobScheduler.schedule(id, scheduleAt, job);
+        return jobScheduler.schedule(id, zonedDateTime, job);
     }
 
     /**
      * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
-     *
-     * <h5>Supported Temporal Types:</h5>
-     * <ul>
-     *     <li>{@link Instant}</li>
-     *     <li>{@link ChronoLocalDateTime} (e.g., {@link LocalDateTime}): converted to {@link Instant} using {@link ZoneId#systemDefault()}</li>
-     *     <li>{@link ChronoZonedDateTime}) (e.g., {@link ZonedDateTime})</li>
-     *     <li>{@link OffsetDateTime}</li>
-     * </ul>
-     *
-     * <h5>An Example with Instant:</h5>
+     * <h5>An example:</h5>
      * <pre>{@code
-     *      BackgroundJob.<MyService>schedule(Instant.now().plusHours(5), x -> x.doWork());
+     *      BackgroundJob.<MyService>schedule(ZonedDateTime.now().plusHours(5), x -> x.doWork());
      * }</pre>
      *
-     * @param scheduleAt The moment in time at which the job will be enqueued.
-     * @param iocJob     the lambda which defines the fire-and-forget job
+     * @param zonedDateTime The moment in time at which the job will be enqueued.
+     * @param iocJob        the lambda which defines the fire-and-forget job
      * @return the id of the Job
      */
-    public static <S> JobId schedule(Temporal scheduleAt, IocJobLambda<S> iocJob) {
+    public static <S> JobId schedule(ZonedDateTime zonedDateTime, IocJobLambda<S> iocJob) {
         verifyJobScheduler();
-        return jobScheduler.schedule(scheduleAt, iocJob);
+        return jobScheduler.schedule(zonedDateTime, iocJob);
     }
 
     /**
      * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
      * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(id, ZonedDateTime.now().plusHours(5), x -> x.doWork());
+     * }</pre>
      *
-     * <h5>Supported Temporal Types:</h5>
-     * <ul>
-     *     <li>{@link Instant}</li>
-     *     <li>{@link ChronoLocalDateTime} (e.g., {@link LocalDateTime}): converted to {@link Instant} using {@link ZoneId#systemDefault()}</li>
-     *     <li>{@link ChronoZonedDateTime}) (e.g., {@link ZonedDateTime})</li>
-     *     <li>{@link OffsetDateTime}</li>
-     * </ul>
+     * @param id            the uuid with which to save the job
+     * @param zonedDateTime The moment in time at which the job will be enqueued.
+     * @param iocJob        the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(UUID id, ZonedDateTime zonedDateTime, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, zonedDateTime, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(OffsetDateTime.now().plusHours(5), () -> service.doWork());
+     * }</pre>
      *
-     * <h5>An Example with Instant:</h5>
+     * @param offsetDateTime The moment in time at which the job will be enqueued.
+     * @param job            the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(OffsetDateTime offsetDateTime, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(offsetDateTime, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(id, OffsetDateTime.now().plusHours(5), () -> service.doWork());
+     * }</pre>
+     *
+     * @param id             the uuid with which to save the job
+     * @param offsetDateTime The moment in time at which the job will be enqueued.
+     * @param job            the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(UUID id, OffsetDateTime offsetDateTime, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, offsetDateTime, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(id, OffsetDateTime.now().plusHours(5), x -> x.doWork());
+     * }</pre>
+     *
+     * @param offsetDateTime The moment in time at which the job will be enqueued.
+     * @param iocJob         the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(OffsetDateTime offsetDateTime, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(offsetDateTime, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(id, OffsetDateTime.now().plusHours(5), x -> x.doWork());
+     * }</pre>
+     *
+     * @param id             the uuid with which to save the job
+     * @param offsetDateTime The moment in time at which the job will be enqueued.
+     * @param iocJob         the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(UUID id, OffsetDateTime offsetDateTime, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, offsetDateTime, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(LocalDateTime.now().plusHours(5), () -> service.doWork());
+     * }</pre>
+     *
+     * @param localDateTime The moment in time at which the job will be enqueued. It will use the systemDefault ZoneId to transform it to an UTC Instant
+     * @param job           the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(LocalDateTime localDateTime, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(localDateTime, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(id, LocalDateTime.now().plusHours(5), () -> service.doWork());
+     * }</pre>
+     *
+     * @param id            the uuid with which to save the job
+     * @param localDateTime The moment in time at which the job will be enqueued. It will use the systemDefault ZoneId to transform it to an UTC Instant
+     * @param job           the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(UUID id, LocalDateTime localDateTime, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, localDateTime, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(LocalDateTime.now().plusHours(5), x -> x.doWork());
+     * }</pre>
+     *
+     * @param localDateTime The moment in time at which the job will be enqueued. It will use the systemDefault ZoneId to transform it to an UTC Instant
+     * @param iocJob        the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(LocalDateTime localDateTime, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(localDateTime, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(id, LocalDateTime.now().plusHours(5), x -> x.doWork());
+     * }</pre>
+     *
+     * @param id            the uuid with which to save the job
+     * @param localDateTime The moment in time at which the job will be enqueued. It will use the systemDefault ZoneId to transform it to an UTC Instant
+     * @param iocJob        the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(UUID id, LocalDateTime localDateTime, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, localDateTime, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(Instant.now().plusHours(5), () -> service.doWork());
+     * }</pre>
+     *
+     * @param instant The moment in time at which the job will be enqueued.
+     * @param job     the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(Instant instant, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(instant, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      MyService service = new MyService();
+     *      BackgroundJob.schedule(id, Instant.now().plusHours(5), () -> service.doWork());
+     * }</pre>
+     *
+     * @param id      the uuid with which to save the job
+     * @param instant The moment in time at which the job will be enqueued.
+     * @param job     the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static JobId schedule(UUID id, Instant instant, JobLambda job) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(id, instant, job);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     *
+     * <h5>An example:</h5>
+     * <pre>{@code
+     *      BackgroundJob.<MyService>schedule(Instant.now().plusHours(5), x -> x.doWork());
+     * }</pre>
+     *
+     * @param instant The moment in time at which the job will be enqueued.
+     * @param iocJob  the lambda which defines the fire-and-forget job
+     * @return the id of the Job
+     */
+    public static <S> JobId schedule(Instant instant, IocJobLambda<S> iocJob) {
+        verifyJobScheduler();
+        return jobScheduler.schedule(instant, iocJob);
+    }
+
+    /**
+     * Creates a new fire-and-forget job based on the given lambda and schedules it to be enqueued at the given moment of time. The IoC container will be used to resolve {@code MyService}.
+     * If a job with that id already exists, JobRunr will not save it again.
+     * <h5>An example:</h5>
      * <pre>{@code
      *      BackgroundJob.<MyService>schedule(id, Instant.now().plusHours(5), x -> x.doWork());
      * }</pre>
      *
-     * @param id         the uuid with which to save the job
-     * @param scheduleAt The moment in time at which the job will be enqueued.
-     * @param iocJob     the lambda which defines the fire-and-forget job
+     * @param id      the uuid with which to save the job
+     * @param instant The moment in time at which the job will be enqueued.
+     * @param iocJob  the lambda which defines the fire-and-forget job
      * @return the id of the Job
      */
-    public static <S> JobId schedule(UUID id, Temporal scheduleAt, IocJobLambda<S> iocJob) {
+    public static <S> JobId schedule(UUID id, Instant instant, IocJobLambda<S> iocJob) {
         verifyJobScheduler();
-        return jobScheduler.schedule(id, scheduleAt, iocJob);
+        return jobScheduler.schedule(id, instant, iocJob);
     }
 
     /**
@@ -272,75 +437,6 @@ public class BackgroundJob {
      */
     public static void delete(JobId jobId) {
         delete(jobId.asUUID());
-    }
-
-    /**
-     * Creates a new fire-and-forget job based on the given lambda that will be scheduled inside the given {@link CarbonAwarePeriod}, in a moment of low carbon emissions.
-     * <h5>An example:</h5>
-     * <pre>{@code
-     *     MyService service = new MyService();
-     *     BackgroundJob.scheduleCarbonAware(CarbonAwarePeriod.before(Instant.now().plusHours(15)), () -> service.doWork());
-     * }</pre>
-     *
-     * @param carbonAwarePeriod the period in which the job will be scheduled
-     * @param job               the lambda which defines the fire-and-forget job
-     * @return the id of the Job
-     */
-    public static JobId scheduleCarbonAware(CarbonAwarePeriod carbonAwarePeriod, JobLambda job) {
-        verifyJobScheduler();
-        return jobScheduler.scheduleCarbonAware(carbonAwarePeriod, job);
-    }
-
-    /**
-     * Creates a new fire-and-forget job based on the given lambda that will be scheduled inside the given {@link CarbonAwarePeriod}, in a moment of low carbon emissions.
-     * If a job with that id already exists, JobRunr will not save it again.
-     * <h5>An example:</h5>
-     * <pre>{@code
-     *     MyService service = new MyService();
-     *     BackgroundJob.scheduleCarbonAware(id, CarbonAwarePeriod.between(Instant.now(), Instant.now().plusHours(5)), () -> service.doWork());
-     * }</pre>
-     *
-     * @param id                the uuid with which to save the job
-     * @param carbonAwarePeriod the period in which the job will be scheduled
-     * @param job               the lambda which defines the fire-and-forget job
-     * @return the id of the Job
-     */
-    public static JobId scheduleCarbonAware(UUID id, CarbonAwarePeriod carbonAwarePeriod, JobLambda job) {
-        verifyJobScheduler();
-        return jobScheduler.scheduleCarbonAware(id, carbonAwarePeriod, job);
-    }
-
-    /**
-     * Creates a new fire-and-forget job based on the given lambda that will be scheduled inside the given {@link CarbonAwarePeriod}, in a moment of low carbon emissions.
-     * If a job with that id already exists, JobRunr will not save it again.
-     * <h5>An example:</h5>
-     * <pre>{@code
-     *      jobScheduler.<MyService>scheduleCarbonAware(CarbonAwarePeriod.between(Instant.now(), Instant.now().plusHours(6)), x -> x.doWork());
-     * }</pre>
-     *
-     * @param carbonAwarePeriod the period in which the job will be scheduled
-     * @param iocJob            the {@link JobLambda} which defines the fire-and-forget job
-     * @return the id of the Job
-     */
-    public static <S> JobId scheduleCarbonAware(CarbonAwarePeriod carbonAwarePeriod, IocJobLambda<S> iocJob) {
-        return jobScheduler.scheduleCarbonAware(carbonAwarePeriod, iocJob);
-    }
-
-    /**
-     * Creates a new fire-and-forget job based on the given lambda that will be scheduled inside the given {@link CarbonAwarePeriod}, in a moment of low carbon emissions.
-     * If a job with that id already exists, JobRunr will not save it again.
-     * <h5>An example:</h5>
-     * <pre>{@code
-     *      jobScheduler.<MyService>scheduleCarbonAware(id, CarbonAwarePeriod.between(Instant.now(), Instant.now().plusHours(6)), x -> x.doWork());
-     * }</pre>
-     *
-     * @param id                the uuid with which to save the job
-     * @param carbonAwarePeriod the period in which the job will be scheduled
-     * @param iocJob            the {@link JobLambda} which defines the fire-and-forget job
-     * @return the id of the Job
-     */
-    public static <S> JobId scheduleCarbonAware(UUID id, CarbonAwarePeriod carbonAwarePeriod, IocJobLambda<S> iocJob) {
-        return jobScheduler.scheduleCarbonAware(id, carbonAwarePeriod, iocJob);
     }
 
     /**
