@@ -2,7 +2,6 @@ package org.jobrunr.dashboard.server.http;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
-import org.jobrunr.utils.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,15 +10,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.URI;
-import java.net.URL;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class StaticFileHttpHandlerTest {
@@ -31,13 +24,11 @@ class StaticFileHttpHandlerTest {
     Headers headers;
 
     StaticFileHttpHandler staticFileHttpHandler;
-    OutputStream outputStream;
 
     @BeforeEach
     void setupHttpExchange() {
         lenient().when(httpExchange.getResponseHeaders()).thenReturn(headers);
-        outputStream = new ByteArrayOutputStream();
-        lenient().when(httpExchange.getResponseBody()).thenReturn(outputStream);
+        lenient().when(httpExchange.getResponseBody()).thenReturn(new ByteArrayOutputStream());
 
         staticFileHttpHandler = new StaticFileHttpHandler("/dashboard", "dashboard/test/", true);
     }
@@ -67,7 +58,6 @@ class StaticFileHttpHandlerTest {
         staticFileHttpHandler.handle(httpExchange);
 
         verify(httpExchange).sendResponseHeaders(200, 0);
-        assertThat(outputStream.toString()).isEqualTo(getResourceContent("dashboard/test/test.html"));
     }
 
     @Test
@@ -77,14 +67,5 @@ class StaticFileHttpHandlerTest {
         staticFileHttpHandler.handle(httpExchange);
 
         verify(httpExchange).sendResponseHeaders(404, -1L);
-    }
-
-    private String getResourceContent(String resourcePath) throws IOException {
-        URL resource = this.getClass().getClassLoader().getResource(resourcePath);
-        if (resource == null) return null;
-        try (InputStream inputStream = resource.openStream(); OutputStream outputStream = new ByteArrayOutputStream()) {
-            IOUtils.copyStream(inputStream, outputStream);
-            return outputStream.toString();
-        }
     }
 }

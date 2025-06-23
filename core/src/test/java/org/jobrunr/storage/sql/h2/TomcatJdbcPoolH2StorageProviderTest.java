@@ -2,11 +2,12 @@ package org.jobrunr.storage.sql.h2;
 
 import org.apache.tomcat.jdbc.pool.DataSource;
 import org.h2.Driver;
+import org.jobrunr.storage.sql.SqlStorageProviderTest;
 import org.junit.jupiter.api.AfterAll;
 
 import java.sql.SQLException;
 
-public class TomcatJdbcPoolH2StorageProviderTest extends AbstractH2StorageProviderTest {
+public class TomcatJdbcPoolH2StorageProviderTest extends SqlStorageProviderTest {
 
     private static DataSource dataSource;
 
@@ -29,7 +30,6 @@ public class TomcatJdbcPoolH2StorageProviderTest extends AbstractH2StorageProvid
 
     @AfterAll
     public static void destroyDatasource() throws SQLException {
-        shutdownDatabase(dataSource);
         dataSource.close();
         dataSource = null;
     }

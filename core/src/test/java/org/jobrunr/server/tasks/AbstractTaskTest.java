@@ -4,7 +4,6 @@ import ch.qos.logback.LoggerAssert;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.jobrunr.jobs.Job;
-import org.jobrunr.jobs.mappers.JobMapper;
 import org.jobrunr.server.BackgroundJobServer;
 import org.jobrunr.server.BackgroundJobServerConfiguration;
 import org.jobrunr.server.BackgroundJobServerConfigurationReader;
@@ -12,38 +11,26 @@ import org.jobrunr.server.JobSteward;
 import org.jobrunr.server.LogAllStateChangesFilter;
 import org.jobrunr.server.strategy.BasicWorkDistributionStrategy;
 import org.jobrunr.server.strategy.WorkDistributionStrategy;
-import org.jobrunr.storage.InMemoryStorageProvider;
 import org.jobrunr.storage.StorageProvider;
-import org.jobrunr.utils.mapper.JsonMapper;
 import org.jobrunr.utils.mapper.jackson.JacksonJsonMapper;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 
 import static org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration;
-import static org.mockito.Mockito.spy;
 
 @ExtendWith(MockitoExtension.class)
 public abstract class AbstractTaskTest {
 
-    protected final JsonMapper jsonMapper = new JacksonJsonMapper();
-
-    public static final int POLL_INTERVAL_IN_SECONDS = 5;
-
     protected BackgroundJobServer backgroundJobServer;
-    @Spy
-    protected StorageProvider storageProvider = new InMemoryStorageProvider();
+    @Mock
+    protected StorageProvider storageProvider;
     @Mock
     protected JobSteward jobSteward;
     @Captor
@@ -54,24 +41,13 @@ public abstract class AbstractTaskTest {
     protected ListAppender<ILoggingEvent> logger;
 
     @BeforeEach
-    void setUpTaskDependencies() {
-        storageProvider.setJobMapper(new JobMapper(new JacksonJsonMapper()));
+    protected void setUpTaskDependencies() {
         setUpTaskDependencies(storageProvider);
-    }
-
-    @AfterEach
-    void tearDownTaskDependencies() {
-        storageProvider.close();
-    }
-
-    @AfterAll
-    static void clearInlineMocks() {
-        Mockito.framework().clearInlineMocks();
     }
 
     protected void setUpTaskDependencies(StorageProvider storageProvider) {
         logAllStateChangesFilter = new LogAllStateChangesFilter();
-        BackgroundJobServerConfiguration configuration = usingStandardBackgroundJobServerConfiguration().andPollIntervalInSeconds(POLL_INTERVAL_IN_SECONDS);
+        BackgroundJobServerConfiguration configuration = usingStandardBackgroundJobServerConfiguration();
         setUpBackgroundJobServerConfiguration(configuration);
         backgroundJobServer = createBackgroundJobServerSpy(storageProvider, configuration);
         backgroundJobServer.setJobFilters(List.of(logAllStateChangesFilter));
@@ -84,15 +60,6 @@ public abstract class AbstractTaskTest {
         // hook to override settings
     }
 
-    protected void saveJobsInStorageProvider(Job... jobs) {
-        this.saveJobsInStorageProvider(Arrays.asList(jobs));
-    }
-
-    protected void saveJobsInStorageProvider(List<Job> jobs) {
-        storageProvider.save(jobs);
-        Mockito.clearInvocations(storageProvider);
-    }
-
     protected void runTask(Task task) {
         runTask(task, backgroundJobServer.getConfiguration());
     }
@@ -103,7 +70,7 @@ public abstract class AbstractTaskTest {
     }
 
     private BackgroundJobServer createBackgroundJobServerSpy(StorageProvider storageProvider, BackgroundJobServerConfiguration configuration) {
-        return spy(new BackgroundJobServer(storageProvider, jsonMapper, null, configuration) {
+        return Mockito.spy(new BackgroundJobServer(storageProvider, new JacksonJsonMapper(), null, configuration) {
             @Override
             protected JobSteward createJobSteward() {
                 return jobSteward;
@@ -114,10 +81,6 @@ public abstract class AbstractTaskTest {
                 return new BasicWorkDistributionStrategy(backgroundJobServer, 2);
             }
         });
-    }
-
-    protected Duration pollInterval() {
-        return backgroundJobServer.getConfiguration().getPollInterval();
     }
 
 }

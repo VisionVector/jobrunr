@@ -1,7 +1,7 @@
 package org.jobrunr.micronaut.autoconfigure.storage;
 
 
-import com.mongodb.client.MongoClient;
+import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
@@ -41,8 +41,8 @@ class JobRunrMultipleStorageProviderFactoryTest {
     }
 
     @Singleton
-    public MongoClient mongoClient() throws IOException {
-        return Mocks.mongoClient();
+    public ElasticsearchClient elasticsearchClient() throws IOException {
+        return Mocks.elasticsearchClient();
     }
 
 }

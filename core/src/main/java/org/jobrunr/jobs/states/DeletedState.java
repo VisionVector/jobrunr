@@ -12,11 +12,7 @@ public class DeletedState extends AbstractJobState {
     }
 
     public DeletedState(String reason) {
-        this(reason, Instant.now());
-    }
-
-    public DeletedState(String reason, Instant createdAt) {
-        super(StateName.DELETED, createdAt);
+        super(StateName.DELETED);
         this.reason = reason;
     }
 
