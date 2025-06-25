@@ -4,20 +4,16 @@ import {Delete} from "mdi-material-ui";
 import ListItemText from "@mui/material/ListItemText";
 import {Notification} from "./notification";
 
-export const getEndpointToDismissProblem = (problem) => {
-    return `/api/problems/${problem.type}`;
-}
-
 export const DismissibleNotification = ({onDismiss, extraMenuItems, children, ...rest}) => {
     return (
         <Notification {...rest} extraMenuItems={
-            [
-                extraMenuItems,
-                <MenuItem onClick={onDismiss} key="dismiss-buttom">
+            <>
+                {extraMenuItems}
+                <MenuItem onClick={onDismiss}>
                     <ListItemIcon><Delete fontSize="small" color="error"/></ListItemIcon>
                     <ListItemText>Dismiss</ListItemText>
                 </MenuItem>
-            ]
+            </>
         }>
             {children}
         </Notification>

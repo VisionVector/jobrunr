@@ -14,7 +14,7 @@ import {JobNotFoundProblemNotification} from "./job-not-found-problem";
 import {Notification} from "./notification";
 import {PollIntervalInSecondsIsTooSmallProblemNotification} from "./poll-interval-timebox-is-too-small-problem";
 import {getApiNotificationProblem, JobRunrApiNotification, LATEST_DISMISSED_API_NOTIFICATION} from "./jobrunr-api-notification";
-import {JobRunrInfoContext} from "../../contexts/JobRunrInfoContext";
+import {JobRunrInfoContext} from "../../JobRunrInfoContext";
 import {subDaysToDate} from "../../utils/helper-functions";
 import {CarbonIntensityApiErrorProblem} from "./carbon-intensity-api-error-problem";
 
@@ -249,18 +249,19 @@ export const TopAppBarNotificationCenter = React.memo(() => {
         <IconButton
             edge="start"
             color="inherit"
-            sx={{marginRight: 1.5}}
+            size="large"
+            sx={{marginRight: 2}}
             onClick={openNotifications}
             ref={popperAnchorEl}
             id="notifications-center-button"
         >
-            <Badge badgeContent={amountOfUnreadNotifications} max={99} color="secondary" sx={{fontSize: "10px"}}>
+            <Badge badgeContent={amountOfUnreadNotifications} max={99} color="secondary" style={{textTransform: "uppercase"}}>
                 <Notifications/>
             </Badge>
         </IconButton>
         <ClickAwayPopper isOpen={isOpen} handleClickAway={closeNotifications} anchorEl={popperAnchorEl?.current}>
             <Paper elevation={6}>
-                <Box maxWidth={500} maxHeight="70vh" overflow="auto" id="notifications-center-container">
+                <Box width="80vw" maxWidth={500} maxHeight="70vh" overflow="auto" id="notifications-center-container">
                     <Box p={2}>
                         <Stack direction="row" spacing={1} justifyContent="space-between">
                             <Button
@@ -271,7 +272,7 @@ export const TopAppBarNotificationCenter = React.memo(() => {
                             >
                                 Mark all read
                             </Button>
-                            <Button variant="outlined" onClick={closeNotifications} autoFocus>Close</Button>
+                            <Button variant="outlined" onClick={closeNotifications}>Close</Button>
                         </Stack>
                     </Box>
                     {problemsWithReadStatus.length

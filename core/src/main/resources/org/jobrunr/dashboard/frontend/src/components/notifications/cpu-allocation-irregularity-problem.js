@@ -1,11 +1,11 @@
-import TimeAgo from "react-timeago";
-import {DismissibleClusterProblemNotification, getEndpointToDismissProblem} from "./dismissible-notification";
+import TimeAgo from "react-timeago/lib";
+import {DismissibleClusterProblemNotification} from "./dismissible-notification";
 
 export const CPUAllocationIrregularityProblemNotification = ({problem, ...rest}) => {
     return (
         <DismissibleClusterProblemNotification
             title="CPU Allocation Irregularity"
-            endpoint={getEndpointToDismissProblem(problem)}
+            endpoint="/api/problems/cpu-allocation-irregularity"
             date={problem.createdAt}
             read={problem.read}
             {...rest}
