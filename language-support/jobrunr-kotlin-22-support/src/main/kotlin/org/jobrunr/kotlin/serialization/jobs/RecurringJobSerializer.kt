@@ -10,12 +10,7 @@ import kotlinx.serialization.descriptors.ClassSerialDescriptorBuilder
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.descriptors.buildSerialDescriptor
-import kotlinx.serialization.encoding.CompositeDecoder
-import kotlinx.serialization.encoding.CompositeEncoder
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.encoding.decodeStructure
-import kotlinx.serialization.encoding.encodeStructure
+import kotlinx.serialization.encoding.*
 import org.jobrunr.jobs.JobDetails
 import org.jobrunr.jobs.RecurringJob
 import org.jobrunr.kotlin.serialization.misc.InstantSerializer
@@ -73,8 +68,8 @@ object RecurringJobSerializer : KSerializer<RecurringJob>, ClassDiscriminatedCon
         lateinit var jobDetails: JobDetails
         lateinit var scheduleExpression: String
         lateinit var zoneId: String
-        var createdBy: RecurringJob.CreatedBy = RecurringJob.CreatedBy.API
-        var createdAt: Instant = Instant.now()
+        var createdBy: RecurringJob.CreatedBy? = null
+        lateinit var createdAt: Instant
 
         while (true) {
             when (val index = decodeElementIndex(descriptor)) {
@@ -88,7 +83,7 @@ object RecurringJobSerializer : KSerializer<RecurringJob>, ClassDiscriminatedCon
                 6 -> jobDetails = decodeSerializableElement(descriptor, 6, JobDetailsSerializer)
                 7 -> scheduleExpression = decodeStringElement(descriptor, 7)
                 8 -> zoneId = decodeStringElement(descriptor, 8)
-                9 -> createdBy = decodeNullableSerializableElement(descriptor, 9, String.serializer())?.let(RecurringJob.CreatedBy::valueOf) ?: createdBy
+                9 -> createdBy = RecurringJob.CreatedBy.valueOf(decodeStringElement(createdByDescriptor, 9))
                 10 -> createdAt = decodeSerializableElement(descriptor, 10, InstantSerializer)
                 else -> error("Unexpected index $index")
             }

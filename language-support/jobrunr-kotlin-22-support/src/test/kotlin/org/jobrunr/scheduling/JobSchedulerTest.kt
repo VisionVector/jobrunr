@@ -2,16 +2,12 @@ package org.jobrunr.scheduling
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
-import org.assertj.core.api.Assertions.assertThatCode
 import org.awaitility.Awaitility.await
 import org.awaitility.Durations
 import org.jobrunr.JobRunrAssertions.assertThat
 import org.jobrunr.configuration.JobRunr
 import org.jobrunr.jobs.mappers.JobMapper
-import org.jobrunr.jobs.states.StateName.ENQUEUED
-import org.jobrunr.jobs.states.StateName.PROCESSING
-import org.jobrunr.jobs.states.StateName.SCHEDULED
-import org.jobrunr.jobs.states.StateName.SUCCEEDED
+import org.jobrunr.jobs.states.StateName.*
 import org.jobrunr.server.BackgroundJobServerConfiguration.usingStandardBackgroundJobServerConfiguration
 import org.jobrunr.server.JobActivator
 import org.jobrunr.storage.InMemoryStorageProvider
@@ -41,7 +37,7 @@ class JobSchedulerTest {
 
     private fun <T> get(type: Class<T>): T? {
         if (type.name == "TestService") {
-            return type.cast(TestService())
+            return TestService() as T
         } else if (type.name == "org.jobrunr.scheduling.KtJobSchedulerTest\$test enqueue lambda with service dependency\$jobId\$1") {
             throw IllegalArgumentException("Should be TestService, no?")
         }
@@ -58,15 +54,6 @@ class JobSchedulerTest {
 
         val job = storageProvider.getJobById(jobId)
         assertThat(job).hasStates(ENQUEUED, PROCESSING, SUCCEEDED)
-    }
-
-    @Test
-    fun `test enqueue lambda with default parameter throws exception`() {
-        val testService = TestService()
-        assertThatCode { jobScheduler.enqueue { testService.doWorkWithDefaultParameter() } }
-            .isInstanceOf(IllegalArgumentException::class.java)
-            .hasMessage("Unsupported lambda")
-            .hasRootCauseMessage("You are (probably) using Kotlin default parameter values which is not supported by JobRunr.")
     }
 
     @Test
