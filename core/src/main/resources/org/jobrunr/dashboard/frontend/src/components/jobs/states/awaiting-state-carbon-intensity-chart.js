@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {dateStyles, useDateStyles} from "../../../hooks/useDateStyles.js";
+import {useDateStyles} from "../../utils/date-styles";
 import {extractDateFromISOString, extractTimeFromDate, formatTime, SwitchableTimeFormatter} from "../../utils/time-ago";
 
 // interpolate from green (120°) to red (0°) in HSL space
@@ -16,21 +16,22 @@ function isInTimeRange(idx, [from, to]) {
 }
 
 const CarbonIntensityChart = ({job, jobState}) => {
-    const [style, _] = useDateStyles();
-    const useUTC = style === dateStyles.iso8601Style;
+    const style = useDateStyles();
+    const useUTC = style === 'iso8601Style';
 
     const scheduledState = useMemo(
         () => job.jobHistory.find(js => js.state === 'SCHEDULED'),
         [job.jobHistory]
     );
 
+    if (!scheduledState) return null;
+
     const [intensityData, setIntensityData] = useState(null);
     const [notFound, setNotFound] = useState(false);
 
     useEffect(() => {
-        if (!scheduledState) return;
         const ownerDate = extractDateFromISOString(scheduledState.scheduledAt, useUTC);
-        fetch(`/api/metadata/carbon-intensity-forecast/${ownerDate}?format=jsonValue`)
+        fetch(`/api/metadata/carbon-intensity-forecast?owner=${ownerDate}&format=jsonValue`)
             .then(async r => {
                 if (r.status === 404 && new Date(ownerDate) < new Date()) {
                     setNotFound(true);
@@ -148,10 +149,8 @@ const CarbonIntensityChart = ({job, jobState}) => {
         return null;
     }
 
-    if (!scheduledState) return <div/>;
-
     return (
-        <div style={{width: '100%', marginTop: '32px'}} className={"carbon-intensity-chart"}>
+        <div style={{width: '100%', marginTop: '32px'}}>
             <div
                 style={{
                     display: 'grid',
@@ -171,7 +170,6 @@ const CarbonIntensityChart = ({job, jobState}) => {
                         <React.Fragment key={slot}>
                             <div style={{background: inWindow ? 'transparent' : '#E53935'}}/>
                             <div
-                                className={isBest ? "carbon-intensity-chart-block-best" : "carbon-intensity-chart-block"}
                                 style={{
                                     background: color,
                                     opacity: inWindow ? 1 : 0.6,
@@ -182,9 +180,7 @@ const CarbonIntensityChart = ({job, jobState}) => {
                                     height: '100%',
                                     position: 'relative',
                                 }}
-                                title={isBest ?
-                                    `${slot}: Optimal execution window — Intensity: ${rank}` :
-                                    `Time ${slot} — ${rank !== null ? `Intensity: ${rank} (0 = best)` : 'no data'}`}
+                                title={`Time ${slot} — ${rank !== null ? `Intensity: ${rank} (0 = best)` : 'no data'}`}
                             >
                                 {isBest && (
                                     <div
@@ -206,6 +202,7 @@ const CarbonIntensityChart = ({job, jobState}) => {
                                 textAlign: slot === '00:00' ? 'left' : 'center',
                                 justifySelf: slot === '00:00' ? 'start' : 'center',
                                 fontSize: '12px',
+                                color: '#333'
                             }}>
                                 {slot.endsWith(':00') ? slot : ''}
                             </div>
@@ -218,6 +215,7 @@ const CarbonIntensityChart = ({job, jobState}) => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 marginTop: '4px',
+                color: '#333'
             }}>
                 <div style={{fontSize: '12px', lineHeight: 1, alignSelf: 'start', marginTop: '4px'}}>▲&nbsp;
                     <span>{visualizeDate}</span>
