@@ -10,8 +10,8 @@ public class DelegatingDatasourceExtractor {
     }
 
     public static DataSource extract(DataSource dataSource) {
-        if (dataSource instanceof DelegatingDataSource delegatingDataSource) {
-            return delegatingDataSource.getTargetDataSource();
+        if (dataSource instanceof DelegatingDataSource) {
+            return ((DelegatingDataSource) dataSource).getTargetDataSource();
         }
         return dataSource;
     }
