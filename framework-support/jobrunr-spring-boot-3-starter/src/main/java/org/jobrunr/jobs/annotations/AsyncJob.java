@@ -1,14 +1,9 @@
 package org.jobrunr.jobs.annotations;
 
-import java.lang.annotation.Documented;
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Inherited;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import java.lang.annotation.*;
 
 /**
- * Allows scheduling a method to be executed as a background job.
+* Allows scheduling a method to be executed as a background job.
  *
  * <h5>An example:</h5>
  * <pre>
@@ -20,7 +15,8 @@ import java.lang.annotation.Target;
  *         }
  *     }
  * </pre>
- */
+ *
+*/
 
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
