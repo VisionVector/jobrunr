@@ -1,14 +1,13 @@
 package org.jobrunr.utils.jobs;
 
-import org.jobrunr.storage.navigation.OrderTerm;
+import org.jobrunr.jobs.AbstractJob;
 
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-public abstract class AbstractSortColumns<T> {
+public abstract class AbstractSortColumns<T extends AbstractJob> {
 
     protected final Map<String, PropertyExtractor<T, ?>> allowedSortColumns;
 
@@ -26,10 +25,5 @@ public abstract class AbstractSortColumns<T> {
 
     public PropertyExtractor<T, ?> get(String key) {
         return allowedSortColumns.get(key);
-    }
-
-    public Comparator<T> toComparator(OrderTerm orderTerm) {
-        PropertyExtractor<T, ?> propertyExtractor = allowedSortColumns.get(orderTerm.getFieldName());
-        return propertyExtractor.asComparator(orderTerm.getOrder());
     }
 }
